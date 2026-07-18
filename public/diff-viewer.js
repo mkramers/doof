@@ -115,11 +115,12 @@ export function renderDiff(rows, file) {
     } else {
       activeBlock = null;
     }
+    const syntaxPath = file?.path || "";
     const cells = [
       cell("line-no left-no", row.leftNumber, rowType),
-      codeCell("cell left", markedText(row.leftText, row.rightText, "left", rowType), rowType),
+      codeCell("cell left", renderedCode(row.leftText, row.rightText, "left", rowType, syntaxPath), rowType),
       cell("line-no right-no", row.rightNumber, rowType),
-      codeCell("cell right", markedText(row.rightText, row.leftText, "right", rowType), rowType)
+      codeCell("cell right", renderedCode(row.rightText, row.leftText, "right", rowType, syntaxPath), rowType)
     ];
     if (changeIndex >= 0) {
       cells.forEach((item) => {
@@ -368,6 +369,98 @@ function markedText(text, otherText, side, type) {
     `<span class="word-change ${side}">${escapeHtml(text.slice(prefix, changedEnd))}</span>`,
     escapeHtml(text.slice(changedEnd))
   ].join("");
+}
+
+function renderedCode(text, otherText, side, type, path) {
+  if (type === "modify") return markedText(text, otherText, side, type);
+  return highlightSyntax(text, path);
+}
+
+function highlightSyntax(text, path) {
+  const language = languageForPath(path);
+  if (!language || !text) return escapeHtml(text);
+  if (language === "markdown") return highlightMarkdown(text);
+  if (language === "yaml") return highlightYaml(text);
+  if (language === "json") return highlightJson(text);
+  if (language === "python") return highlightCode(text, pythonKeywords);
+  return highlightCode(text, jsKeywords);
+}
+
+function languageForPath(path) {
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".py") || lower.endsWith(".pyw")) return "python";
+  if (lower.endsWith(".js") || lower.endsWith(".jsx") || lower.endsWith(".ts") || lower.endsWith(".tsx")) return "javascript";
+  if (lower.endsWith(".json")) return "json";
+  if (lower.endsWith(".yml") || lower.endsWith(".yaml")) return "yaml";
+  if (lower.endsWith(".md") || lower.endsWith(".markdown")) return "markdown";
+  return "";
+}
+
+const pythonKeywords = new Set([
+  "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else",
+  "except", "False", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "None",
+  "nonlocal", "not", "or", "pass", "raise", "return", "True", "try", "while", "with", "yield"
+]);
+
+const jsKeywords = new Set([
+  "as", "async", "await", "break", "case", "catch", "class", "const", "continue", "default", "delete",
+  "do", "else", "export", "extends", "false", "finally", "for", "from", "function", "if", "import",
+  "in", "instanceof", "let", "new", "null", "of", "return", "switch", "this", "throw", "true", "try",
+  "typeof", "undefined", "var", "void", "while", "yield"
+]);
+
+function highlightCode(text, keywords) {
+  return tokenize(text, /(#.*$|\/\/.*$|\/\*.*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g, (token) => {
+    if (token.startsWith("#") || token.startsWith("//") || token.startsWith("/*")) return span("syntax-comment", token);
+    if (token.startsWith("\"") || token.startsWith("'") || token.startsWith("`")) return span("syntax-string", token);
+    if (/^\d/.test(token)) return span("syntax-number", token);
+    if (keywords.has(token)) return span("syntax-keyword", token);
+    return escapeHtml(token);
+  });
+}
+
+function highlightJson(text) {
+  return tokenize(text, /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?\b/g, (token, match) => {
+    if (match[2]) return `${span("syntax-property", match[1])}${escapeHtml(match[2])}`;
+    if (token.startsWith("\"")) return span("syntax-string", token);
+    if (/^(true|false|null)$/.test(token)) return span("syntax-keyword", token);
+    return span("syntax-number", token);
+  });
+}
+
+function highlightYaml(text) {
+  const commentIndex = text.indexOf("#");
+  const body = commentIndex >= 0 ? text.slice(0, commentIndex) : text;
+  const comment = commentIndex >= 0 ? span("syntax-comment", text.slice(commentIndex)) : "";
+  const highlighted = body.replace(/^(\s*[-]?\s*)([A-Za-z0-9_.-]+)(\s*:)/, (_match, prefix, key, suffix) => (
+    `${escapeHtml(prefix)}${span("syntax-property", key)}${escapeHtml(suffix)}`
+  ));
+  return tokenize(highlighted, /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?\b)/g, (token) => {
+    if (token.startsWith("\"") || token.startsWith("'")) return span("syntax-string", token);
+    if (/^(true|false|null)$/.test(token)) return span("syntax-keyword", token);
+    return span("syntax-number", token);
+  }, true) + comment;
+}
+
+function highlightMarkdown(text) {
+  if (/^\s{0,3}#{1,6}\s/.test(text)) return span("syntax-keyword", text);
+  return tokenize(text, /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g, (token) => span("syntax-string", token));
+}
+
+function tokenize(text, pattern, render, inputIsHtml = false) {
+  let html = "";
+  let index = 0;
+  for (const match of text.matchAll(pattern)) {
+    html += inputIsHtml ? text.slice(index, match.index) : escapeHtml(text.slice(index, match.index));
+    html += render(match[0], match);
+    index = match.index + match[0].length;
+  }
+  html += inputIsHtml ? text.slice(index) : escapeHtml(text.slice(index));
+  return html;
+}
+
+function span(className, text) {
+  return `<span class="${className}">${escapeHtml(text)}</span>`;
 }
 
 function cell(className, text, rowType) {

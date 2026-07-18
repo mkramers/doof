@@ -777,6 +777,28 @@ body.resizing #resizer {
   border-radius: 2px;
 }
 
+.syntax-keyword {
+  color: #d99cff;
+  font-weight: 650;
+}
+
+.syntax-string {
+  color: #8fd18f;
+}
+
+.syntax-number {
+  color: #ffc46b;
+}
+
+.syntax-comment {
+  color: #7f9a80;
+  font-style: italic;
+}
+
+.syntax-property {
+  color: #79c2ff;
+}
+
 .selected-change-block {
   position: absolute;
   z-index: 3;
