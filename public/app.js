@@ -97,14 +97,14 @@ async function refreshWorktrees() {
   }
 }
 
-async function refreshDiff() {
+async function refreshDiff(options = {}) {
   try {
     const diff = await api(`/api/diff?target=${encodeURIComponent(state.settings.compareBranch)}`);
     state.files = diff.files;
     renderFiles();
     const selected = state.files.find((file) => file.path === state.selectedPath);
     if (selected) {
-      await selectFile(selected);
+      await selectFile(selected, options.selectOptions || {});
     } else {
       state.selectedFilePaths = [];
       clearDiff(renderRepoBadges);
@@ -173,6 +173,11 @@ async function selectFile(file, options = {}) {
     renderDiff(diff.rows, file);
     if (Number.isInteger(options.changeIndex)) {
       setCurrentChange(options.changeIndex);
+    } else if (Number.isFinite(options.preserveScrollTop)) {
+      requestAnimationFrame(() => {
+        els.diffPanel.scrollTop = Math.max(0, Math.min(options.preserveScrollTop, els.diffPanel.scrollHeight - els.diffPanel.clientHeight));
+        updateOverviewViewport();
+      });
     } else {
       requestAnimationFrame(() => {
         if (!setCurrentChange(0)) {
@@ -268,6 +273,7 @@ async function clearChangeBlock(changeIndex) {
   const file = state.files.find((item) => item.path === state.selectedPath);
   const block = state.diffChangeBlocks[changeIndex];
   if (!file || !block) return;
+  const scrollTop = els.diffPanel.scrollTop;
   await api("/api/get-hunk-from-branch", {
     method: "POST",
     body: JSON.stringify({
@@ -276,7 +282,7 @@ async function clearChangeBlock(changeIndex) {
       rows: state.diffRows.slice(block.firstRowIndex, block.lastRowIndex + 1)
     })
   });
-  await refreshAll();
+  await refreshDiff({ selectOptions: { preserveScrollTop: scrollTop } });
 }
 
 function renderDiffCount(changeCount, file) {
