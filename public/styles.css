@@ -573,6 +573,7 @@ body.resizing #resizer {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 64px minmax(0, 1fr);
   min-width: 780px;
+  position: relative;
 }
 
 .diff-row {
@@ -635,13 +636,19 @@ body.resizing #resizer {
   border-radius: 2px;
 }
 
-.current-change {
-  box-shadow: inset 3px 0 0 #e4c468;
+.selected-change-block {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid rgba(228, 196, 104, 0.78);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px rgba(228, 196, 104, 0.12),
+    0 0 18px rgba(228, 196, 104, 0.16);
+  pointer-events: none;
 }
 
-.current-change-start {
-  outline: 1px solid #e4c468;
-  outline-offset: -1px;
+.selected-change-block.hidden {
+  display: none;
 }
 
 .context .left,

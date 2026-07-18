@@ -75,6 +75,9 @@ export function renderDiff(rows) {
 
   const grid = document.createElement("div");
   grid.className = "diff-grid";
+  const selectedBlock = document.createElement("div");
+  selectedBlock.className = "selected-change-block hidden";
+  grid.append(selectedBlock);
   let activeBlock = null;
   rows.forEach((row, rowIndex) => {
     if (row.type === "meta" || row.type === "hunk") {
@@ -173,17 +176,24 @@ export function setCurrentChange(changeIndex) {
   if (!state.diffChangeBlocks.length) return false;
   const normalizedIndex = changeIndex < 0 ? state.diffChangeBlocks.length - 1 : changeIndex;
   state.currentChangeIndex = Math.max(0, Math.min(state.diffChangeBlocks.length - 1, normalizedIndex));
-  els.diffPanel.querySelectorAll(".current-change, .current-change-start").forEach((cell) => {
-    cell.classList.remove("current-change", "current-change-start");
-  });
+  const marker = els.diffPanel.querySelector(".selected-change-block");
   const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${state.currentChangeIndex}"]`)];
-  cells.forEach((cell) => cell.classList.add("current-change"));
-  const firstTop = Math.min(...cells.map((cell) => cell.offsetTop));
-  cells
-    .filter((cell) => cell.offsetTop === firstTop)
-    .forEach((cell) => cell.classList.add("current-change-start"));
+  positionSelectedChangeBlock(marker, cells);
   if (cells[0]) scrollDiffPanelTo(cells[0]);
   return true;
+}
+
+function positionSelectedChangeBlock(marker, cells) {
+  if (!marker || !cells.length) return;
+  const left = Math.min(...cells.map((cell) => cell.offsetLeft));
+  const right = Math.max(...cells.map((cell) => cell.offsetLeft + cell.offsetWidth));
+  const top = Math.min(...cells.map((cell) => cell.offsetTop));
+  const bottom = Math.max(...cells.map((cell) => cell.offsetTop + cell.offsetHeight));
+  marker.classList.remove("hidden");
+  marker.style.left = `${left}px`;
+  marker.style.top = `${top}px`;
+  marker.style.width = `${right - left}px`;
+  marker.style.height = `${bottom - top}px`;
 }
 
 export function showError(error) {
