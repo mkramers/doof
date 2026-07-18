@@ -262,7 +262,7 @@ body.resizing #resizer {
   min-height: 52px;
   padding: 8px 12px;
   display: grid;
-  grid-template-columns: 28px 168px minmax(140px, 1fr) minmax(280px, auto);
+  grid-template-columns: 28px 286px minmax(140px, 1fr) minmax(110px, auto);
   align-items: center;
   column-gap: 8px;
 }
@@ -282,6 +282,7 @@ body.resizing #resizer {
 
 .diff-options-row {
   justify-content: end;
+  overflow: visible;
 }
 
 .diff-status-icon {
@@ -305,6 +306,12 @@ body.resizing #resizer {
   cursor: pointer;
   padding: 0;
   line-height: 1;
+}
+
+.diff-meta-row > .diff-pill {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
 }
 
 .toolbar-icon-button:hover,
