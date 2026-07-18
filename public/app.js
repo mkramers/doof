@@ -28,7 +28,6 @@ const els = {
   expandAllButton: document.querySelector("#expandAllButton"),
   collapseAllButton: document.querySelector("#collapseAllButton"),
   refreshButton: document.querySelector("#refreshButton"),
-  commandButton: document.querySelector("#commandButton"),
   diffTitle: document.querySelector("#diffTitle"),
   diffSubtitle: document.querySelector("#diffSubtitle"),
   diffStatus: document.querySelector("#diffStatus"),
@@ -874,7 +873,6 @@ els.repoMenu.addEventListener("click", (event) => {
   if (event.target === els.repoMenu) els.repoMenu.classList.add("hidden");
 });
 
-els.commandButton.addEventListener("click", () => openPalette("diff"));
 els.refreshButton.addEventListener("click", refreshAll);
 els.expandAllButton.addEventListener("click", expandAllFolders);
 els.collapseAllButton.addEventListener("click", collapseAllFolders);
