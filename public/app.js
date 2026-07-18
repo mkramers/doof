@@ -420,6 +420,7 @@ els.repoMenu.addEventListener("click", (event) => {
 });
 
 els.refreshButton.addEventListener("click", refreshAll);
+els.settingsButton.addEventListener("click", openSettingsDialog);
 els.expandAllButton.addEventListener("click", expandAllFolders);
 els.collapseAllButton.addEventListener("click", collapseAllFolders);
 els.localChangesButton.addEventListener("click", async () => {

@@ -76,7 +76,7 @@ input {
 
 .control-row {
   display: grid;
-  grid-template-columns: minmax(108px, 1fr) 32px 32px 32px minmax(48px, 58px) 32px;
+  grid-template-columns: minmax(108px, 1fr) 32px 32px 32px minmax(48px, 58px);
   align-items: center;
   gap: 6px;
   width: 100%;
@@ -269,7 +269,7 @@ body.resizing #resizer {
   min-height: 52px;
   padding: 8px 12px;
   display: grid;
-  grid-template-columns: 28px max-content minmax(140px, 1fr) minmax(110px, auto);
+  grid-template-columns: 28px max-content minmax(140px, 1fr) max-content;
   align-items: center;
   column-gap: 8px;
 }

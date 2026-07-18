@@ -39,7 +39,6 @@
             <button id="collapseAllButton" class="icon-button tree-action" title="Collapse all folders" aria-label="Collapse all folders">⇱</button>
             <button id="swapSidesButton" class="icon-button tree-action diff-toggle" type="button" title="Swap visual diff direction" aria-label="Swap visual diff direction">⇄</button>
             <button id="localChangesButton" class="icon-button local-toggle" title="Include local working-tree changes" aria-label="Include local working-tree changes">Local</button>
-            <button id="refreshButton" class="icon-button" title="Refresh diff" aria-label="Refresh diff">↻</button>
           </div>
         </header>
         <nav id="fileList" class="file-list"></nav>
@@ -62,6 +61,8 @@
           </div>
           <div class="diff-meta-row diff-options-row">
             <strong id="diffCount" class="diff-count-pill">0 changes</strong>
+            <button id="refreshButton" class="toolbar-icon-button" title="Refresh diff" aria-label="Refresh diff">↻</button>
+            <button id="settingsButton" class="toolbar-icon-button" title="Open settings (Cmd+,)" aria-label="Open settings">⚙</button>
           </div>
         </header>
         <section id="diffPanel" class="diff-panel empty">

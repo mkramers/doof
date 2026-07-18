@@ -14,6 +14,7 @@ export const els = {
   collapseAllButton: document.querySelector("#collapseAllButton"),
   localChangesButton: document.querySelector("#localChangesButton"),
   refreshButton: document.querySelector("#refreshButton"),
+  settingsButton: document.querySelector("#settingsButton"),
   previousFileButton: document.querySelector("#previousFileButton"),
   nextFileButton: document.querySelector("#nextFileButton"),
   previousDiffButton: document.querySelector("#previousDiffButton"),
