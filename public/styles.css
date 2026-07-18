@@ -603,14 +603,24 @@ body.resizing #resizer {
   background: #15181e;
 }
 
-.add .right,
-.add .right-no {
+.add.right,
+.add.right-no {
   background: rgba(83, 178, 107, 0.22);
 }
 
-.delete .left,
-.delete .left-no {
+.add.left,
+.add.left-no {
+  background: rgba(83, 178, 107, 0.08);
+}
+
+.delete.left,
+.delete.left-no {
   background: rgba(224, 108, 117, 0.22);
+}
+
+.delete.right,
+.delete.right-no {
+  background: rgba(224, 108, 117, 0.08);
 }
 
 .modify.left,
