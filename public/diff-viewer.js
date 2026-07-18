@@ -30,7 +30,9 @@ export function positionDiffOverview() {
     return;
   }
   const rect = els.diffPanel.getBoundingClientRect();
-  const contentHeight = els.diffPanel.querySelector(".diff-grid")?.scrollHeight || els.diffPanel.scrollHeight;
+  const grid = els.diffPanel.querySelector(".diff-grid");
+  const gridRect = grid?.getBoundingClientRect();
+  const contentHeight = gridRect?.height || grid?.scrollHeight || els.diffPanel.scrollHeight;
   const overviewHeight = els.diffPanel.scrollHeight > els.diffPanel.clientHeight + 1
     ? rect.height
     : Math.min(rect.height, Math.max(28, contentHeight));
@@ -60,6 +62,8 @@ export function scrollDiffPanelToOverviewPoint(clientY) {
 
 export function renderDiffOverview() {
   els.diffOverview.querySelectorAll(".overview-marker").forEach((marker) => marker.remove());
+  els.diffOverview.style.height = "";
+  els.diffOverview.classList.add("hidden");
   if (!state.selectedPath || !state.diffChangeBlocks.length) {
     positionDiffOverview();
     return;
