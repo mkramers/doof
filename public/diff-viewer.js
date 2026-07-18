@@ -181,19 +181,21 @@ function contextGapRow(entry) {
   const row = document.createElement("div");
   row.className = "context-gap-row";
   const label = document.createElement("span");
-  label.textContent = `${entry.hiddenCount} unchanged ${entry.hiddenCount === 1 ? "line" : "lines"}`;
-  const showUp = contextButton("Show more ↑", () => expandContext(entry, "top"));
-  const showDown = contextButton("Show more ↓", () => expandContext(entry, "bottom"));
-  const showAll = contextButton("Show all", () => expandContext(entry, "all"));
+  label.className = "context-gap-label";
+  label.textContent = `${entry.hiddenCount} ${entry.hiddenCount === 1 ? "line" : "lines"}`;
+  const showUp = contextButton("↑", "Show more unchanged lines above", () => expandContext(entry, "top"));
+  const showDown = contextButton("↓", "Show more unchanged lines below", () => expandContext(entry, "bottom"));
+  const showAll = contextButton("All", "Show all unchanged lines in this section", () => expandContext(entry, "all"));
   row.append(showUp, label, showDown, showAll);
   return row;
 }
 
-function contextButton(label, onClick) {
+function contextButton(label, title, onClick) {
   const button = document.createElement("button");
   button.className = "context-gap-button";
   button.type = "button";
   button.textContent = label;
+  button.title = title;
   button.addEventListener("click", onClick);
   return button;
 }
