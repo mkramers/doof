@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Branch Diff</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <header class="topbar sidebar-header">
+          <div class="badge-row">
+            <button id="currentBranchRow" class="branch-row current-branch-row" title="Choose current branch">
+              <span class="branch-row-label">CURRENT:</span>
+              <span id="currentBranchValue" class="branch-row-name">Loading...</span>
+            </button>
+            <button id="diffBranchRow" class="branch-row diff-branch-row" title="Choose diff branch">
+              <span class="branch-row-label">DIFF:</span>
+              <span id="diffBranchValue" class="branch-row-name">Loading...</span>
+            </button>
+          </div>
+          <div class="control-row">
+            <div class="segmented" title="File list display">
+              <label>
+                <input type="radio" name="fileView" value="tree">
+                <span>Tree</span>
+              </label>
+              <label>
+                <input type="radio" name="fileView" value="flat">
+                <span>Flat</span>
+              </label>
+            </div>
+            <button id="expandAllButton" class="icon-button tree-action" title="Expand all folders" aria-label="Expand all folders">⇲</button>
+            <button id="collapseAllButton" class="icon-button tree-action" title="Collapse all folders" aria-label="Collapse all folders">⇱</button>
+            <button id="refreshButton" class="icon-button" title="Refresh diff" aria-label="Refresh diff">↻</button>
+            <button id="commandButton" class="icon-button command-button" title="Command palette">⌘K</button>
+          </div>
+        </header>
+        <nav id="fileList" class="file-list"></nav>
+      </aside>
+      <div id="resizer" title="Resize sidebar"></div>
+      <main id="main">
+        <header class="diff-header">
+          <div class="diff-heading">
+            <div id="diffTitle" class="diff-title">Select a file</div>
+            <div id="diffSubtitle" class="diff-subtitle">Choose a changed file from the left panel.</div>
+          </div>
+          <div class="diff-meta-row">
+            <span id="diffStatus" class="diff-pill muted">No file</span>
+            <button id="gitMetaButton" class="diff-pill diff-toggle" type="button" title="Show Git file metadata">Git info</button>
+            <span class="diff-pill">Side-by-side viewer</span>
+            <span class="diff-pill">Do not ignore</span>
+            <span class="diff-pill">Highlight characters</span>
+            <strong id="diffCount" class="diff-count">0 changes</strong>
+          </div>
+        </header>
+        <section id="diffPanel" class="diff-panel empty">
+          <div class="empty-state">No file selected</div>
+        </section>
+        <div id="diffOverview" class="diff-overview hidden" aria-hidden="true">
+          <div id="diffViewport" class="diff-viewport"></div>
+        </div>
+      </main>
+    </div>
+
+    <div id="palette" class="palette hidden" aria-modal="true" role="dialog">
+      <div class="palette-box">
+        <input id="paletteInput" autocomplete="off" spellcheck="false" placeholder="Type a branch name...">
+        <div id="paletteMeta" class="palette-meta"></div>
+        <div id="paletteList" class="palette-list"></div>
+      </div>
+    </div>
+
+    <div id="repoMenu" class="menu hidden">
+      <div class="menu-box">
+        <div class="menu-title">Worktrees</div>
+        <div id="repoList" class="menu-list"></div>
+      </div>
+    </div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

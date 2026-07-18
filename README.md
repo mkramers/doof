@@ -1,0 +1,54 @@
+# Branch Diff Skeleton
+
+A dependency-free skeleton for a JetBrains-style branch diff tool. It runs as a local web app for now, with the Git/settings boundary kept in `server.mjs` so it can later move behind a Tauri command layer.
+
+## Run
+
+```sh
+npm run test-repo
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+## Current Features
+
+- `Cmd+K` / `Ctrl+K` opens a fuzzy branch prompt.
+- The left panel shows two branch rows: `CURRENT:` and `DIFF:`.
+- Clicking `CURRENT:` opens the branch palette in checkout mode.
+- Clicking `DIFF:` or pressing `Cmd+K` / `Ctrl+K` opens the branch palette in diff mode.
+- The current branch is disabled in the palette.
+- Selecting a branch shows an inline action pill; `Enter` runs it.
+- Changed files can be shown as a tree or flat list.
+- Tree mode has expandable folders with persisted expansion state and file counts.
+- Tree mode has expand-all and collapse-all controls.
+- Flat mode shows filename plus parent path, similar to JetBrains' compact list.
+- Add, delete, modify, copy, and rename statuses are colored in the file panel.
+- Side-by-side diff view for a selected file with paired modified rows and character-level highlights.
+- Right-side diff overview gutter shows change locations relative to the scrollable file.
+- Keyboard navigation:
+  - `ArrowDown` / `ArrowUp` moves through changed files in the visible list/tree.
+  - `F7` / `Shift+F7` jumps to next/previous difference and wraps across files.
+- Sidebar resizing.
+- Settings are persisted on every change in local `config/settings.json`.
+- Synthetic Git fixture with branches, worktrees, added/deleted/modified files, and a rename-like move lives under `test-fixtures/`.
+
+## Long Diff Fixtures
+
+Run `npm run test-repo`, then diff `feature/ui-diff` against `main`.
+
+- `src/generated/long_workflow.py` has several small edits spread across a large generated Python file.
+- `web/long_scheduler.ts` has a small config edit plus a deeper function edit in a long TypeScript file.
+
+## Notes
+
+This starts as a local browser app because this machine does not currently have a Rust toolchain, so Tauri cannot build yet. The server API is intentionally small:
+
+- `GET /api/repo`
+- `GET /api/diff?target=branch`
+- `GET /api/file-diff?target=branch&path=file`
+- `GET /api/worktrees`
+- `PATCH /api/settings`
+- `POST /api/checkout`
+
+When Rust/Tauri is available, those endpoints can become Tauri commands without changing most UI code.
