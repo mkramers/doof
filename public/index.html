@@ -48,11 +48,10 @@
         <header class="diff-header">
           <span id="diffStatusIcon" class="diff-status-icon status-pill-muted" title="No file">F</span>
           <div class="diff-meta-row">
-            <button id="previousDiffButton" class="toolbar-icon-button" type="button" title="Previous difference (Shift+F7)" aria-label="Previous difference">↑</button>
-            <button id="nextDiffButton" class="toolbar-icon-button" type="button" title="Next difference (F7)" aria-label="Next difference">↓</button>
+            <button id="previousDiffButton" class="toolbar-icon-button" type="button" title="Previous difference" aria-label="Previous difference">↑</button>
+            <button id="nextDiffButton" class="toolbar-icon-button" type="button" title="Next difference" aria-label="Next difference">↓</button>
             <button id="previousFileButton" class="toolbar-icon-button" type="button" title="Previous file in the list" aria-label="Previous file in the list">←</button>
             <button id="nextFileButton" class="toolbar-icon-button" type="button" title="Next file in the list" aria-label="Next file in the list">→</button>
-            <button id="keyboardNavButton" class="toolbar-icon-button diff-toggle" type="button" title="Toggle arrow-key navigation" aria-label="Toggle arrow-key navigation">⌨</button>
             <button id="autoHideButton" class="toolbar-icon-button diff-toggle" type="button" title="Toggle unchanged context auto-hide" aria-label="Toggle unchanged context auto-hide">≋</button>
             <button id="showAllContextButton" class="diff-pill diff-toggle" type="button" title="Show all unchanged lines in this file">Show all</button>
           </div>
@@ -110,6 +109,24 @@
           <section class="settings-panel">
             <div class="settings-section">
               <h2>Diff Viewer</h2>
+              <label class="settings-select-row">
+                <span>
+                  <strong>Theme</strong>
+                  <small>Choose a dark editor-inspired palette for the app chrome, file list, and diff viewer.</small>
+                </span>
+                <select id="themeSetting">
+                  <option value="darcula">Darcula</option>
+                  <option value="dracula">Dracula</option>
+                  <option value="tokyo-night">Tokyo Night</option>
+                  <option value="catppuccin-mocha">Catppuccin Mocha</option>
+                  <option value="one-dark">One Dark</option>
+                  <option value="nord">Nord</option>
+                  <option value="github-dimmed">GitHub Dimmed</option>
+                  <option value="gruvbox-dark">Gruvbox Dark</option>
+                  <option value="solarized-dark">Solarized Dark</option>
+                  <option value="monokai-pro">Monokai Pro</option>
+                </select>
+              </label>
               <label class="settings-check-row">
                 <input id="showGitMetaSetting" type="checkbox">
                 <span>

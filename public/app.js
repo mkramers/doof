@@ -174,7 +174,7 @@ async function selectFile(file, options = {}) {
     }
     renderDiff(diff.rows, file);
     if (Number.isInteger(options.changeIndex)) {
-      setCurrentChange(options.changeIndex);
+      requestAnimationFrame(() => setCurrentChange(options.changeIndex));
     } else if (Number.isFinite(options.preserveScrollTop)) {
       requestAnimationFrame(() => {
         els.diffPanel.scrollTop = Math.max(0, Math.min(options.preserveScrollTop, els.diffPanel.scrollHeight - els.diffPanel.clientHeight));
@@ -414,21 +414,18 @@ document.addEventListener("keydown", async (event) => {
     return;
   }
 
-  if (state.settings.keyboardNavMode && event.key === "ArrowDown") {
+  if (event.key === "ArrowDown") {
     event.preventDefault();
     await navigateDifference(1);
-  } else if (state.settings.keyboardNavMode && event.key === "ArrowUp") {
+  } else if (event.key === "ArrowUp") {
     event.preventDefault();
     await navigateDifference(-1);
-  } else if (state.settings.keyboardNavMode && event.key === "ArrowRight") {
+  } else if (event.key === "ArrowRight") {
     event.preventDefault();
     await selectAdjacentVisibleFile(1);
-  } else if (state.settings.keyboardNavMode && event.key === "ArrowLeft") {
+  } else if (event.key === "ArrowLeft") {
     event.preventDefault();
     await selectAdjacentVisibleFile(-1);
-  } else if (event.key === "F7") {
-    event.preventDefault();
-    await navigateDifference(event.shiftKey ? -1 : 1);
   } else if (event.key === "Escape") {
     closeFileContextMenu();
     closeSettingsDialog();
@@ -481,11 +478,6 @@ els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile
 els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
 els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));
 els.nextDiffButton.addEventListener("click", () => navigateDifference(1));
-els.keyboardNavButton.addEventListener("click", async () => {
-  state.settings.keyboardNavMode = !state.settings.keyboardNavMode;
-  applySettings();
-  await patchSettings({ keyboardNavMode: state.settings.keyboardNavMode });
-});
 els.autoHideButton.addEventListener("click", async () => {
   if (!state.settings) return;
   state.settings.autoHideUnchanged = !state.settings.autoHideUnchanged;
@@ -535,6 +527,11 @@ els.showGitMetaSetting.addEventListener("change", async () => {
   state.settings.showGitMeta = els.showGitMetaSetting.checked;
   if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
   await patchSettings({ showGitMeta: state.settings.showGitMeta });
+});
+els.themeSetting.addEventListener("change", async () => {
+  state.settings.theme = els.themeSetting.value;
+  applySettings();
+  await patchSettings({ theme: state.settings.theme });
 });
 
 document.querySelectorAll("input[name=fileView]").forEach((input) => {

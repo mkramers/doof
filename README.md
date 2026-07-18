@@ -38,14 +38,13 @@ Open `http://localhost:5173`.
 - Add, delete, modify, copy, and rename statuses are colored in the file panel.
 - Side-by-side diff view for a selected file with paired modified rows and character-level highlights.
 - Optional Git patch metadata can be enabled from Settings.
+- Settings includes 10 persisted dark themes inspired by popular IDE/editor palettes.
 - Per-change gutter actions can restore a hunk from the diff branch.
 - Optional persisted auto-hide mode collapses unchanged context with per-section `Show more` controls and a `Show all` toolbar action.
 - Right-side diff overview gutter shows change locations relative to the scrollable file.
 - Keyboard navigation:
-  - Toggle arrow-key navigation with the keyboard button in the toolbar.
-  - When arrow-key navigation is on, `ArrowDown` / `ArrowUp` jumps between differences.
-  - When arrow-key navigation is on, `ArrowRight` / `ArrowLeft` moves through changed files in the visible list/tree.
-  - `F7` / `Shift+F7` jumps to next/previous difference and wraps across files.
+  - `ArrowDown` / `ArrowUp` jumps between differences and wraps across files.
+  - `ArrowRight` / `ArrowLeft` moves through changed files in the visible list/tree.
 - Sidebar resizing.
 - Settings are persisted on every change in local `config/settings.json`.
 - Synthetic Git fixture with branches, worktrees, added/deleted/modified files, and a rename-like move lives under `test-fixtures/`.

@@ -20,7 +20,6 @@ export const els = {
   previousDiffButton: document.querySelector("#previousDiffButton"),
   nextDiffButton: document.querySelector("#nextDiffButton"),
   swapSidesButton: document.querySelector("#swapSidesButton"),
-  keyboardNavButton: document.querySelector("#keyboardNavButton"),
   autoHideButton: document.querySelector("#autoHideButton"),
   showAllContextButton: document.querySelector("#showAllContextButton"),
   diffTitle: document.querySelector("#diffTitle"),
@@ -39,5 +38,6 @@ export const els = {
   getFromBranchButton: document.querySelector("#getFromBranchButton"),
   settingsDialog: document.querySelector("#settingsDialog"),
   closeSettingsButton: document.querySelector("#closeSettingsButton"),
-  showGitMetaSetting: document.querySelector("#showGitMetaSetting")
+  showGitMetaSetting: document.querySelector("#showGitMetaSetting"),
+  themeSetting: document.querySelector("#themeSetting")
 };

@@ -363,14 +363,17 @@ export function setCurrentChange(changeIndex) {
 
 function positionSelectedChangeBlock(marker, cells) {
   if (!marker || !cells.length) return;
-  const left = Math.min(...cells.map((cell) => cell.offsetLeft));
-  const right = Math.max(...cells.map((cell) => cell.offsetLeft + cell.offsetWidth));
+  const grid = marker.closest(".diff-grid");
+  const gridLeft = grid?.clientLeft || 0;
+  const gridRight = grid ? grid.clientWidth : Number.POSITIVE_INFINITY;
+  const left = Math.max(gridLeft, Math.min(...cells.map((cell) => cell.offsetLeft)));
+  const right = Math.min(gridRight, Math.max(...cells.map((cell) => cell.offsetLeft + cell.offsetWidth)));
   const top = Math.min(...cells.map((cell) => cell.offsetTop));
   const bottom = Math.max(...cells.map((cell) => cell.offsetTop + cell.offsetHeight));
   marker.classList.remove("hidden");
   marker.style.left = `${left}px`;
   marker.style.top = `${top}px`;
-  marker.style.width = `${right - left}px`;
+  marker.style.width = `${Math.max(0, right - left)}px`;
   marker.style.height = `${bottom - top}px`;
 }
 
