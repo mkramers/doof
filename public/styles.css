@@ -723,21 +723,21 @@ body.resizing #resizer {
   justify-content: center;
   gap: 6px;
   color: var(--muted);
-  background: rgba(23, 28, 35, 0.44);
-  border-block: 1px solid rgba(255, 255, 255, 0.022);
+  background: rgba(40, 47, 58, 0.48);
+  border-block: 1px solid rgba(255, 255, 255, 0.04);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
-  opacity: 0.62;
+  opacity: 0.72;
   transition: background 120ms ease;
 }
 
 .context-gap-row:hover,
 .context-gap-row:focus-within {
-  background: rgba(23, 28, 35, 0.78);
+  background: rgba(47, 56, 68, 0.78);
 }
 
 .context-gap-label {
-  color: rgba(143, 152, 168, 0.64);
+  color: rgba(176, 184, 196, 0.76);
   min-width: 46px;
   text-align: center;
 }
@@ -746,7 +746,7 @@ body.resizing #resizer {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: rgba(185, 217, 255, 0.52);
+  color: rgba(185, 217, 255, 0.68);
   cursor: pointer;
   min-width: 20px;
   height: 18px;
