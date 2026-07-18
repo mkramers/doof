@@ -70,21 +70,25 @@ export function renderDiffOverview() {
   }
   const grid = els.diffPanel.querySelector(".diff-grid");
   const totalHeight = Math.max(1, grid?.scrollHeight || els.diffPanel.scrollHeight);
+  positionDiffOverview();
+  const overviewHeight = Math.max(1, els.diffOverview.clientHeight);
   state.diffChangeBlocks.forEach((block, index) => {
     const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${index}"]`)];
     if (!cells.length) return;
     const top = Math.min(...cells.map((cell) => cell.offsetTop));
     const bottom = Math.max(...cells.map((cell) => cell.offsetTop + cell.offsetHeight));
+    const height = Math.max(12, ((bottom - top) / totalHeight) * overviewHeight);
+    const markerTop = Math.max(0, Math.min(overviewHeight - height, (top / totalHeight) * overviewHeight));
     const marker = document.createElement("button");
     marker.className = `overview-marker overview-${block.type}`;
     marker.type = "button";
-    marker.style.top = `${Math.max(0, Math.min(99, (top / totalHeight) * 100))}%`;
-    marker.style.height = `${Math.max(7, ((bottom - top) / totalHeight) * els.diffOverview.clientHeight)}px`;
+    marker.style.top = `${markerTop}px`;
+    marker.style.height = `${height}px`;
     marker.title = `Jump to change ${index + 1}`;
     marker.addEventListener("click", () => setCurrentChange(index));
     els.diffOverview.append(marker);
   });
-  positionDiffOverview();
+  updateOverviewViewport();
 }
 
 export function renderDiff(rows, file) {
