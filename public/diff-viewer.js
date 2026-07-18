@@ -74,8 +74,6 @@ export function renderDiff(rows, file) {
   state.diffRows = rows;
   state.diffChangeBlocks = [];
   els.diffPanel.replaceChildren();
-  els.gitMetaButton.title = state.showGitMeta ? "Hide Git file metadata" : "Show Git file metadata";
-  els.gitMetaButton.classList.toggle("active", state.showGitMeta);
 
   const grid = document.createElement("div");
   grid.className = "diff-grid";
@@ -92,7 +90,7 @@ export function renderDiff(rows, file) {
     const { row: sourceRow, rowIndex } = entry;
     const row = displayRow(sourceRow);
     if (row.type === "meta" || row.type === "hunk") {
-      if (!state.showGitMeta) return;
+      if (!state.settings?.showGitMeta) return;
       const meta = document.createElement("div");
       meta.className = row.type === "hunk" ? "cell hunk-row" : "cell meta-row";
       meta.textContent = row.text;
@@ -288,8 +286,6 @@ export function clearDiff(renderRepoBadges) {
   els.diffStatusIcon.title = "No file";
   renderRepoBadges();
   renderDiffCount(0);
-  els.gitMetaButton.classList.remove("active");
-  els.gitMetaButton.disabled = true;
   els.diffPanel.className = "diff-panel empty";
   els.diffPanel.innerHTML = `<div class="empty-state">No file selected</div>`;
   els.diffOverview.classList.add("hidden");

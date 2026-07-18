@@ -49,7 +49,6 @@
             <button id="nextDiffButton" class="toolbar-icon-button" type="button" title="Next difference (F7)" aria-label="Next difference">↓</button>
             <button id="previousFileButton" class="toolbar-icon-button" type="button" title="Previous file in the list" aria-label="Previous file in the list">←</button>
             <button id="nextFileButton" class="toolbar-icon-button" type="button" title="Next file in the list" aria-label="Next file in the list">→</button>
-            <button id="gitMetaButton" class="toolbar-icon-button diff-toggle" type="button" title="Show Git file metadata for the selected file" aria-label="Show Git file metadata">ⓘ</button>
             <button id="autoHideButton" class="toolbar-icon-button diff-toggle" type="button" title="Toggle unchanged context auto-hide" aria-label="Toggle unchanged context auto-hide">≋</button>
             <button id="showAllContextButton" class="diff-pill diff-toggle" type="button" title="Show all unchanged lines in this file">Show all</button>
           </div>
@@ -86,6 +85,36 @@
     </div>
     <div id="fileContextMenu" class="context-menu hidden" role="menu">
       <button id="getFromBranchButton" class="context-menu-item" type="button">Get From Branch</button>
+    </div>
+    <div id="settingsDialog" class="settings-dialog hidden" aria-modal="true" role="dialog" aria-labelledby="settingsTitle">
+      <div class="settings-box">
+        <header class="settings-header">
+          <div>
+            <div id="settingsTitle" class="settings-title">Settings</div>
+            <div class="settings-subtitle">Preferences are saved as you change them.</div>
+          </div>
+          <button id="closeSettingsButton" class="toolbar-icon-button" type="button" title="Close settings" aria-label="Close settings">×</button>
+        </header>
+        <div class="settings-body">
+          <nav class="settings-nav" aria-label="Settings categories">
+            <button class="settings-nav-item active" type="button">Diff Viewer</button>
+            <button class="settings-nav-item" type="button" disabled>File List</button>
+            <button class="settings-nav-item" type="button" disabled>Git</button>
+          </nav>
+          <section class="settings-panel">
+            <div class="settings-section">
+              <h2>Diff Viewer</h2>
+              <label class="settings-check-row">
+                <input id="showGitMetaSetting" type="checkbox">
+                <span>
+                  <strong>Show Git patch metadata</strong>
+                  <small>Display file headers, index lines, and hunk markers such as <code>diff --git</code> and <code>@@</code> above the side-by-side diff.</small>
+                </span>
+              </label>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
     <script src="/app.js" type="module"></script>
   </body>

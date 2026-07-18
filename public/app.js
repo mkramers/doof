@@ -53,6 +53,8 @@ function renderRepoBadges() {
   els.diffBranchValue.textContent = base;
   els.currentBranchRow.title = `Current branch: ${current}`;
   els.diffBranchRow.title = `Diff branch: ${base}`;
+  els.getFromBranchButton.textContent = `Get From ${base}`;
+  els.getFromBranchButton.title = `Restore selected files from ${base} into the working tree`;
 }
 
 async function refreshAll() {
@@ -108,7 +110,6 @@ async function refreshDiff() {
 async function selectFile(file, options = {}) {
   state.selectedPath = file.path;
   if (!options.keepSelection) state.selectedFilePaths = [file.path];
-  state.showGitMeta = false;
   const expandedChanged = revealFileInTree(file.path);
   const selectedChanged = state.settings.selectedPath !== file.path;
   if (selectedChanged) state.settings.selectedPath = file.path;
@@ -130,7 +131,6 @@ async function selectFile(file, options = {}) {
   els.diffStatusIcon.title = statusLabel(displayStatus);
   renderDiffCount(0, file);
   renderRepoBadges();
-  els.gitMetaButton.disabled = false;
   els.diffPanel.className = "diff-panel";
   els.diffPanel.textContent = "Loading...";
   const query = new URLSearchParams({ target: state.settings.compareBranch, path: file.path });
@@ -212,6 +212,15 @@ function openFileContextMenu(file, event) {
 
 function closeFileContextMenu() {
   els.fileContextMenu.classList.add("hidden");
+}
+
+function openSettingsDialog() {
+  els.settingsDialog.classList.remove("hidden");
+  els.closeSettingsButton.focus({ preventScroll: true });
+}
+
+function closeSettingsDialog() {
+  els.settingsDialog.classList.add("hidden");
 }
 
 function positionFileContextMenu(clientX, clientY) {
@@ -329,6 +338,11 @@ async function checkoutBranch(branch) {
 document.addEventListener("keydown", async (event) => {
   const target = event.target;
   const textEntry = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  if ((event.metaKey || event.ctrlKey) && event.key === ",") {
+    event.preventDefault();
+    openSettingsDialog();
+    return;
+  }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
     openPalette();
@@ -375,6 +389,7 @@ document.addEventListener("keydown", async (event) => {
     await navigateDifference(event.shiftKey ? -1 : 1);
   } else if (event.key === "Escape") {
     closeFileContextMenu();
+    closeSettingsDialog();
   }
 });
 
@@ -452,11 +467,6 @@ els.diffOverview.addEventListener("pointerup", (event) => {
     els.diffOverview.releasePointerCapture(event.pointerId);
   }
 });
-els.gitMetaButton.addEventListener("click", () => {
-  if (!state.selectedPath) return;
-  state.showGitMeta = !state.showGitMeta;
-  renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
-});
 els.getFromBranchButton.addEventListener("click", getSelectedFilesFromBranch);
 els.fileContextMenu.addEventListener("contextmenu", (event) => event.preventDefault());
 els.fileList.addEventListener("contextmenu", openFileContextMenuFromRow, true);
@@ -467,6 +477,15 @@ document.addEventListener("click", (event) => {
   if (!els.fileContextMenu.classList.contains("hidden") && !els.fileContextMenu.contains(event.target)) {
     closeFileContextMenu();
   }
+});
+els.settingsDialog.addEventListener("click", (event) => {
+  if (event.target === els.settingsDialog) closeSettingsDialog();
+});
+els.closeSettingsButton.addEventListener("click", closeSettingsDialog);
+els.showGitMetaSetting.addEventListener("change", async () => {
+  state.settings.showGitMeta = els.showGitMetaSetting.checked;
+  if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
+  await patchSettings({ showGitMeta: state.settings.showGitMeta });
 });
 
 document.querySelectorAll("input[name=fileView]").forEach((input) => {

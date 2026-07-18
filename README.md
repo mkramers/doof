@@ -26,15 +26,17 @@ Open `http://localhost:5173`.
 - Clicking `DIFF:` or pressing `Cmd+K` / `Ctrl+K` opens the branch palette in diff mode.
 - The current branch is disabled in the palette.
 - Selecting a branch shows an inline action pill; `Enter` runs it.
+- `Cmd+,` / `Ctrl+,` opens the settings dialog.
 - Changed files can be shown as a tree or flat list.
 - Local working-tree changes are included by default, marked in the file list, and can be toggled off.
 - The left toolbar can visually swap diff direction without changing the selected branches.
-- File rows support multi-select and a right-click `Get From Branch` action that restores selected files from the current branch into the working tree.
+- File rows support multi-select and a right-click `Get From Branch` action that restores selected files from the diff branch into the working tree.
 - Tree mode has expandable folders with persisted expansion state and file counts.
 - Tree mode has expand-all and collapse-all controls.
 - Flat mode shows filename plus parent path, similar to JetBrains' compact list.
 - Add, delete, modify, copy, and rename statuses are colored in the file panel.
 - Side-by-side diff view for a selected file with paired modified rows and character-level highlights.
+- Optional Git patch metadata can be enabled from Settings.
 - Optional persisted auto-hide mode collapses unchanged context with per-section `Show more` controls and a `Show all` toolbar action.
 - Right-side diff overview gutter shows change locations relative to the scrollable file.
 - Keyboard navigation:

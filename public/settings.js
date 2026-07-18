@@ -23,6 +23,7 @@ export function applySettings() {
     ? "Local working-tree changes are excluded"
     : "Local working-tree changes are included";
   els.swapSidesButton.classList.toggle("active", Boolean(state.settings.swapDiffSides));
+  els.showGitMetaSetting.checked = Boolean(state.settings.showGitMeta);
   const autoHide = Boolean(state.settings.autoHideUnchanged);
   els.autoHideButton.classList.toggle("active", autoHide);
   els.showAllContextButton.hidden = !autoHide;

@@ -23,7 +23,6 @@ export const els = {
   diffSubtitle: document.querySelector("#diffSubtitle"),
   diffStatusIcon: document.querySelector("#diffStatusIcon"),
   diffCount: document.querySelector("#diffCount"),
-  gitMetaButton: document.querySelector("#gitMetaButton"),
   diffPanel: document.querySelector("#diffPanel"),
   diffOverview: document.querySelector("#diffOverview"),
   diffViewport: document.querySelector("#diffViewport"),
@@ -33,5 +32,8 @@ export const els = {
   paletteMeta: document.querySelector("#paletteMeta"),
   paletteList: document.querySelector("#paletteList"),
   fileContextMenu: document.querySelector("#fileContextMenu"),
-  getFromBranchButton: document.querySelector("#getFromBranchButton")
+  getFromBranchButton: document.querySelector("#getFromBranchButton"),
+  settingsDialog: document.querySelector("#settingsDialog"),
+  closeSettingsButton: document.querySelector("#closeSettingsButton"),
+  showGitMetaSetting: document.querySelector("#showGitMetaSetting")
 };

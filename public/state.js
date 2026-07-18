@@ -11,7 +11,6 @@ export const state = {
   expandedContextBlocks: {},
   forceLoadedPaths: {},
   currentChangeIndex: -1,
-  showGitMeta: false,
   selectedBranchIndex: 0,
   selectedPaletteAction: "diff",
   paletteMode: "diff",

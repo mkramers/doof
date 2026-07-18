@@ -22,6 +22,7 @@ const defaultSettings = {
   expandedPaths: [],
   showUnchangedContext: true,
   autoHideUnchanged: false,
+  showGitMeta: false,
   includeLocalChanges: true,
   swapDiffSides: false,
   sidebarWidth: 330
@@ -153,7 +154,36 @@ function mergeDiffFiles({ branchNameStatus, branchNumstat, fullNameStatus, fullN
   const fullFiles = parseNameStatus(fullNameStatus || branchNameStatus);
   const fullStats = parseNumstat(fullNumstat || branchNumstat);
   const localByPath = new Map(localFiles.map((file) => [file.path, file]));
+  const branchPaths = new Set(branchFiles.map((file) => file.path));
   const filesByPath = new Map();
+
+  if (includeLocalChanges) {
+    for (const file of fullFiles) {
+      filesByPath.set(file.path, {
+        ...file,
+        ...(fullStats.get(file.path) || { added: 0, deleted: 0 }),
+        localChange: localByPath.has(file.path),
+        localOnly: !branchPaths.has(file.path) && localByPath.has(file.path),
+        localStatus: localByPath.get(file.path)?.localStatus || ""
+      });
+    }
+
+    for (const local of localFiles) {
+      if (local.localStatus !== "??") continue;
+      if (filesByPath.has(local.path)) continue;
+      filesByPath.set(local.path, {
+        status: local.status,
+        path: local.path,
+        added: 0,
+        deleted: 0,
+        localChange: true,
+        localOnly: true,
+        localStatus: local.localStatus
+      });
+    }
+
+    return [...filesByPath.values()];
+  }
 
   for (const file of branchFiles) {
     filesByPath.set(file.path, {
@@ -162,33 +192,6 @@ function mergeDiffFiles({ branchNameStatus, branchNumstat, fullNameStatus, fullN
       localChange: localByPath.has(file.path),
       localOnly: false,
       localStatus: localByPath.get(file.path)?.localStatus || ""
-    });
-  }
-
-  if (!includeLocalChanges) return [...filesByPath.values()];
-
-  for (const file of fullFiles) {
-    const existing = filesByPath.get(file.path);
-    filesByPath.set(file.path, {
-      ...existing,
-      ...file,
-      ...(fullStats.get(file.path) || existing || { added: 0, deleted: 0 }),
-      localChange: localByPath.has(file.path) || existing?.localChange || false,
-      localOnly: !existing && localByPath.has(file.path),
-      localStatus: localByPath.get(file.path)?.localStatus || existing?.localStatus || ""
-    });
-  }
-
-  for (const local of localFiles) {
-    if (filesByPath.has(local.path)) continue;
-    filesByPath.set(local.path, {
-      status: local.status,
-      path: local.path,
-      added: 0,
-      deleted: 0,
-      localChange: true,
-      localOnly: true,
-      localStatus: local.localStatus
     });
   }
 
@@ -397,18 +400,20 @@ async function routeApi(req, res, pathname) {
   if (pathname === "/api/get-from-branch" && req.method === "POST") {
     const { paths } = await readBody(req);
     if (!Array.isArray(paths) || !paths.length) return json(res, 422, { error: "paths are required" });
+    const source = settings.compareBranch;
     const restored = [];
     for (const path of paths) {
       safeRepoPath(settings.repoPath, path);
-      const existsOnHead = await gitOrNull(["cat-file", "-e", `HEAD:${path}`], settings.repoPath);
-      if (existsOnHead == null) {
-        await rm(safeRepoPath(settings.repoPath, path), { force: true, recursive: true });
+      const existsOnSource = await gitOrNull(["cat-file", "-e", `${source}:${path}`], settings.repoPath);
+      if (existsOnSource == null) {
+        const removedFromIndex = await gitOrNull(["rm", "--quiet", "--force", "--", path], settings.repoPath);
+        if (removedFromIndex == null) await rm(safeRepoPath(settings.repoPath, path), { force: true, recursive: true });
       } else {
-        await git(["checkout", "HEAD", "--", path], settings.repoPath);
+        await git(["restore", `--source=${source}`, "--staged", "--worktree", "--", path], settings.repoPath);
       }
       restored.push(path);
     }
-    return json(res, 200, { restored });
+    return json(res, 200, { source, restored });
   }
   if (pathname === "/api/diff" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);

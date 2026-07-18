@@ -270,6 +270,7 @@ async function main() {
     expandedPaths: [],
     showUnchangedContext: true,
     autoHideUnchanged: false,
+    showGitMeta: false,
     includeLocalChanges: true,
     swapDiffSides: false,
     sidebarWidth: 330
