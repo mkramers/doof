@@ -798,6 +798,12 @@ body.resizing #resizer {
   opacity: 1;
 }
 
+.hunk-clear-button:disabled,
+.hunk-clear-button.working {
+  cursor: default;
+  opacity: 0.38;
+}
+
 .syntax-keyword {
   color: #d99cff;
   font-weight: 650;

@@ -148,6 +148,8 @@ export function renderDiff(rows, file) {
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
+      button.disabled = true;
+      button.classList.add("working");
       callbacks.clearChangeBlock(index);
     });
     grid.append(button);

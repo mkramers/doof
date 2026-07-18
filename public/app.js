@@ -142,8 +142,10 @@ async function selectFile(file, options = {}) {
   els.diffStatusIcon.title = statusLabel(displayStatus);
   renderDiffCount(0, file);
   renderRepoBadges();
-  els.diffPanel.className = "diff-panel";
-  els.diffPanel.textContent = "Loading...";
+  if (!options.quiet) {
+    els.diffPanel.className = "diff-panel";
+    els.diffPanel.textContent = "Loading...";
+  }
   const query = new URLSearchParams({ target: state.settings.compareBranch, path: file.path });
   if (file.oldPath) query.set("oldPath", file.oldPath);
   if (options.forceFull || state.forceLoadedPaths[file.path]) query.set("force", "1");
@@ -282,7 +284,7 @@ async function clearChangeBlock(changeIndex) {
       rows: state.diffRows.slice(block.firstRowIndex, block.lastRowIndex + 1)
     })
   });
-  await refreshDiff({ selectOptions: { preserveScrollTop: scrollTop } });
+  await refreshDiff({ selectOptions: { preserveScrollTop: scrollTop, quiet: true } });
 }
 
 function renderDiffCount(changeCount, file) {
