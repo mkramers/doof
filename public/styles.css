@@ -250,7 +250,7 @@ body.resizing #resizer {
   min-height: 52px;
   padding: 8px 12px;
   display: grid;
-  grid-template-columns: 28px minmax(180px, 1fr) auto;
+  grid-template-columns: 28px 168px minmax(140px, 1fr) minmax(280px, auto);
   align-items: center;
   column-gap: 8px;
 }
@@ -263,9 +263,13 @@ body.resizing #resizer {
   min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: end;
+  justify-content: start;
   gap: 7px;
   overflow: hidden;
+}
+
+.diff-options-row {
+  justify-content: end;
 }
 
 .diff-status-icon {
