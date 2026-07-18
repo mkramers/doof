@@ -198,6 +198,8 @@ function rangeSelectFile(file) {
 }
 
 function openFileContextMenu(file, event) {
+  event.preventDefault();
+  event.stopPropagation();
   if (!state.selectedFilePaths.includes(file.path)) {
     state.selectedFilePaths = [file.path];
     selectFile(file, { keepSelection: true });
@@ -220,6 +222,18 @@ function positionFileContextMenu(clientX, clientY) {
   const top = Math.min(clientY, window.innerHeight - rect.height - 8);
   els.fileContextMenu.style.left = `${Math.max(8, left)}px`;
   els.fileContextMenu.style.top = `${Math.max(8, top)}px`;
+}
+
+function fileFromRowEvent(event) {
+  const row = event.target.closest(".file-row[data-path]");
+  if (!row || !els.fileList.contains(row)) return null;
+  return state.files.find((file) => file.path === row.dataset.path) || null;
+}
+
+function openFileContextMenuFromRow(event) {
+  const file = fileFromRowEvent(event);
+  if (!file) return;
+  openFileContextMenu(file, event);
 }
 
 async function getSelectedFilesFromBranch() {
@@ -445,6 +459,10 @@ els.gitMetaButton.addEventListener("click", () => {
 });
 els.getFromBranchButton.addEventListener("click", getSelectedFilesFromBranch);
 els.fileContextMenu.addEventListener("contextmenu", (event) => event.preventDefault());
+els.fileList.addEventListener("contextmenu", openFileContextMenuFromRow, true);
+els.fileList.addEventListener("pointerdown", (event) => {
+  if (event.button === 2) openFileContextMenuFromRow(event);
+}, true);
 document.addEventListener("click", (event) => {
   if (!els.fileContextMenu.classList.contains("hidden") && !els.fileContextMenu.contains(event.target)) {
     closeFileContextMenu();

@@ -490,7 +490,7 @@ body.resizing #resizer {
 
 .context-menu {
   position: fixed;
-  z-index: 30;
+  z-index: 100;
   min-width: 168px;
   padding: 5px;
   border: 1px solid var(--line);
