@@ -644,9 +644,12 @@ body.resizing #resizer {
 }
 
 .current-change {
+  box-shadow: inset 3px 0 0 #e4c468;
+}
+
+.current-change-start {
   outline: 1px solid #e4c468;
   outline-offset: -1px;
-  box-shadow: inset 3px 0 0 #e4c468;
 }
 
 .context .left,

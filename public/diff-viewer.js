@@ -173,11 +173,15 @@ export function setCurrentChange(changeIndex) {
   if (!state.diffChangeBlocks.length) return false;
   const normalizedIndex = changeIndex < 0 ? state.diffChangeBlocks.length - 1 : changeIndex;
   state.currentChangeIndex = Math.max(0, Math.min(state.diffChangeBlocks.length - 1, normalizedIndex));
-  els.diffPanel.querySelectorAll(".current-change").forEach((cell) => {
-    cell.classList.remove("current-change");
+  els.diffPanel.querySelectorAll(".current-change, .current-change-start").forEach((cell) => {
+    cell.classList.remove("current-change", "current-change-start");
   });
   const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${state.currentChangeIndex}"]`)];
   cells.forEach((cell) => cell.classList.add("current-change"));
+  const firstTop = Math.min(...cells.map((cell) => cell.offsetTop));
+  cells
+    .filter((cell) => cell.offsetTop === firstTop)
+    .forEach((cell) => cell.classList.add("current-change-start"));
   if (cells[0]) scrollDiffPanelTo(cells[0]);
   return true;
 }
