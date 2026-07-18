@@ -1,10 +1,13 @@
 import { els } from "./dom.js";
-import { appendChangeCounts, basename, dirname, fileKind, fileKindLabel, statusLabel } from "./path-utils.js";
+import { appendChangeCounts, basename, dirname, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
 import { state } from "./state.js";
 
 let callbacks = {
   patchSettings: async () => {},
   selectFile: async () => {},
+  toggleFileSelection: () => {},
+  rangeSelectFile: () => {},
+  openContextMenu: () => {},
   showError: () => {}
 };
 
@@ -38,7 +41,7 @@ export function renderFiles() {
   }
 
   if (state.settings.fileView === "flat") {
-    const files = state.files.slice().sort(compareFilesByDisplayName);
+    const files = orderedFiles();
     state.visibleFiles = files;
     files.forEach((file) => els.fileList.append(fileRow(file, basename(file.path), dirname(file.path), 0)));
     return;
@@ -139,13 +142,16 @@ function folderRow(folder, depth) {
   const button = document.createElement("button");
   button.className = "folder-row";
   button.style.paddingLeft = `${8 + depth * 26}px`;
-  button.addEventListener("click", () => setExpanded(folder.path, !isExpanded(folder.path)));
+  button.addEventListener("click", (event) => {
+    if (!event.target.closest(".folder-toggle-target")) return;
+    setExpanded(folder.path, !isExpanded(folder.path));
+  });
 
   const twisty = document.createElement("span");
-  twisty.className = "twisty";
+  twisty.className = "twisty folder-toggle-target";
   twisty.textContent = isExpanded(folder.path) ? "⌄" : "›";
   const icon = document.createElement("span");
-  icon.className = "folder-icon";
+  icon.className = "folder-icon folder-toggle-target";
   const name = document.createElement("span");
   name.className = "folder-name";
   name.textContent = folder.name;
@@ -160,16 +166,26 @@ function folderRow(folder, depth) {
 function fileRow(file, label, detail, depth) {
   if (!state.visibleFiles.includes(file)) state.visibleFiles.push(file);
   const button = document.createElement("button");
-  button.className = `file-row file-kind-${fileKind(file.path)} ${file.path === state.selectedPath ? "selected" : ""}`;
+  button.className = `file-row file-kind-${fileKind(file.path)} ${state.selectedFilePaths.includes(file.path) ? "selected" : ""}`;
   button.dataset.path = file.path;
   button.tabIndex = 0;
   button.style.paddingLeft = `${28 + depth * 26}px`;
   button.title = file.oldPath ? `${file.oldPath} -> ${file.path}` : file.path;
-  button.addEventListener("click", () => callbacks.selectFile(file));
+  button.addEventListener("click", (event) => {
+    if (event.shiftKey) callbacks.rangeSelectFile(file);
+    else if (event.metaKey || event.ctrlKey) callbacks.toggleFileSelection(file);
+    else callbacks.selectFile(file);
+  });
+  button.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    callbacks.openContextMenu(file, event);
+  });
 
   const status = document.createElement("span");
-  status.className = `status file-icon status-${file.status}`;
-  status.title = `${statusLabel(file.status)} ${fileKind(file.path)} file`;
+  const displayStatus = visualStatus(file.status, state.settings?.swapDiffSides);
+  status.className = `status file-icon status-${displayStatus}`;
+  status.title = `${statusLabel(displayStatus)} ${fileKind(file.path)} file`;
   status.textContent = fileKindLabel(file.path);
   const name = document.createElement("span");
   name.className = "file-name";
@@ -179,7 +195,14 @@ function fileRow(file, label, detail, depth) {
   path.textContent = detail;
   const stats = document.createElement("span");
   stats.className = "file-stats";
-  appendChangeCounts(stats, file);
+  appendChangeCounts(stats, file, { swapped: state.settings?.swapDiffSides });
+  if (file.localChange) {
+    const local = document.createElement("span");
+    local.className = `local-change-tag ${file.localOnly ? "local-only-tag" : ""}`;
+    local.textContent = file.localOnly ? "only local" : "local";
+    local.title = file.localOnly ? "Only local working-tree change" : "Has local working-tree changes";
+    stats.append(local);
+  }
 
   button.append(status, name, path, stats);
   return button;

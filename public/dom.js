@@ -10,11 +10,13 @@ export const els = {
   fileList: document.querySelector("#fileList"),
   expandAllButton: document.querySelector("#expandAllButton"),
   collapseAllButton: document.querySelector("#collapseAllButton"),
+  localChangesButton: document.querySelector("#localChangesButton"),
   refreshButton: document.querySelector("#refreshButton"),
   previousFileButton: document.querySelector("#previousFileButton"),
   nextFileButton: document.querySelector("#nextFileButton"),
   previousDiffButton: document.querySelector("#previousDiffButton"),
   nextDiffButton: document.querySelector("#nextDiffButton"),
+  swapSidesButton: document.querySelector("#swapSidesButton"),
   autoHideButton: document.querySelector("#autoHideButton"),
   showAllContextButton: document.querySelector("#showAllContextButton"),
   diffTitle: document.querySelector("#diffTitle"),
@@ -29,5 +31,7 @@ export const els = {
   palette: document.querySelector("#palette"),
   paletteInput: document.querySelector("#paletteInput"),
   paletteMeta: document.querySelector("#paletteMeta"),
-  paletteList: document.querySelector("#paletteList")
+  paletteList: document.querySelector("#paletteList"),
+  fileContextMenu: document.querySelector("#fileContextMenu"),
+  getFromBranchButton: document.querySelector("#getFromBranchButton")
 };

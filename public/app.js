@@ -20,7 +20,7 @@ import {
   revealFileInTree,
   selectAdjacentVisibleFile
 } from "./file-list.js";
-import { appendChangeCounts, basename, statusGlyph, statusLabel } from "./path-utils.js";
+import { appendChangeCounts, basename, statusGlyph, statusLabel, visualStatus } from "./path-utils.js";
 import {
   closePalette,
   configurePalette,
@@ -35,6 +35,9 @@ import { state } from "./state.js";
 configureFileList({
   patchSettings,
   selectFile,
+  toggleFileSelection,
+  rangeSelectFile,
+  openFileContextMenu,
   showError
 });
 
@@ -61,6 +64,7 @@ async function refreshAll() {
       ...repo.settings
     };
     state.selectedPath = state.settings.selectedPath || null;
+    state.selectedFilePaths = state.selectedPath ? [state.selectedPath] : [];
     applySettings();
     renderRepoBadges();
     await refreshWorktrees();
@@ -89,6 +93,7 @@ async function refreshDiff() {
     if (selected) {
       await selectFile(selected);
     } else {
+      state.selectedFilePaths = [];
       clearDiff(renderRepoBadges);
       if (state.settings.selectedPath) {
         state.settings.selectedPath = null;
@@ -102,6 +107,7 @@ async function refreshDiff() {
 
 async function selectFile(file, options = {}) {
   state.selectedPath = file.path;
+  if (!options.keepSelection) state.selectedFilePaths = [file.path];
   state.showGitMeta = false;
   const expandedChanged = revealFileInTree(file.path);
   const selectedChanged = state.settings.selectedPath !== file.path;
@@ -118,9 +124,10 @@ async function selectFile(file, options = {}) {
   focusSelectedFile();
   els.diffTitle.textContent = basename(file.path);
   els.diffSubtitle.textContent = file.path;
-  els.diffStatusIcon.textContent = statusGlyph(file.status);
-  els.diffStatusIcon.className = `diff-status-icon status-pill-${file.status}`;
-  els.diffStatusIcon.title = statusLabel(file.status);
+  const displayStatus = visualStatus(file.status, state.settings?.swapDiffSides);
+  els.diffStatusIcon.textContent = statusGlyph(displayStatus);
+  els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
+  els.diffStatusIcon.title = statusLabel(displayStatus);
   renderDiffCount(0, file);
   renderRepoBadges();
   els.gitMetaButton.disabled = false;
@@ -168,13 +175,68 @@ async function selectFile(file, options = {}) {
   }
 }
 
+function toggleFileSelection(file) {
+  const selected = new Set(state.selectedFilePaths);
+  if (selected.has(file.path)) selected.delete(file.path);
+  else selected.add(file.path);
+  if (!selected.size) selected.add(file.path);
+  state.selectedFilePaths = [...selected];
+  if (!state.selectedPath || !selected.has(state.selectedPath)) {
+    selectFile(file, { keepSelection: true });
+  } else {
+    renderFiles();
+  }
+}
+
+function rangeSelectFile(file) {
+  const files = orderedFiles();
+  const start = Math.max(0, files.findIndex((item) => item.path === state.selectedPath));
+  const end = Math.max(0, files.findIndex((item) => item.path === file.path));
+  const [from, to] = start <= end ? [start, end] : [end, start];
+  state.selectedFilePaths = files.slice(from, to + 1).map((item) => item.path);
+  selectFile(file, { keepSelection: true });
+}
+
+function openFileContextMenu(file, event) {
+  if (!state.selectedFilePaths.includes(file.path)) {
+    state.selectedFilePaths = [file.path];
+    selectFile(file, { keepSelection: true });
+  } else {
+    renderFiles();
+  }
+  els.fileContextMenu.classList.remove("hidden");
+  positionFileContextMenu(event.clientX, event.clientY);
+}
+
+function closeFileContextMenu() {
+  els.fileContextMenu.classList.add("hidden");
+}
+
+function positionFileContextMenu(clientX, clientY) {
+  els.fileContextMenu.style.left = "0";
+  els.fileContextMenu.style.top = "0";
+  const rect = els.fileContextMenu.getBoundingClientRect();
+  const left = Math.min(clientX, window.innerWidth - rect.width - 8);
+  const top = Math.min(clientY, window.innerHeight - rect.height - 8);
+  els.fileContextMenu.style.left = `${Math.max(8, left)}px`;
+  els.fileContextMenu.style.top = `${Math.max(8, top)}px`;
+}
+
+async function getSelectedFilesFromBranch() {
+  const paths = state.selectedFilePaths.length ? state.selectedFilePaths : state.selectedPath ? [state.selectedPath] : [];
+  if (!paths.length) return;
+  closeFileContextMenu();
+  await api("/api/get-from-branch", { method: "POST", body: JSON.stringify({ paths }) });
+  await refreshAll();
+}
+
 function renderDiffCount(changeCount, file) {
   els.diffCount.replaceChildren();
   const changes = document.createElement("span");
   changes.className = "count-total";
   changes.textContent = `${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
   els.diffCount.append(changes);
-  if (file) appendChangeCounts(els.diffCount, file);
+  if (file) appendChangeCounts(els.diffCount, file, { swapped: state.settings?.swapDiffSides });
 }
 
 async function moveToFileDifference(fileIndex, changeIndex) {
@@ -297,6 +359,8 @@ document.addEventListener("keydown", async (event) => {
   } else if (event.key === "F7") {
     event.preventDefault();
     await navigateDifference(event.shiftKey ? -1 : 1);
+  } else if (event.key === "Escape") {
+    closeFileContextMenu();
   }
 });
 
@@ -320,6 +384,26 @@ els.repoMenu.addEventListener("click", (event) => {
 els.refreshButton.addEventListener("click", refreshAll);
 els.expandAllButton.addEventListener("click", expandAllFolders);
 els.collapseAllButton.addEventListener("click", collapseAllFolders);
+els.localChangesButton.addEventListener("click", async () => {
+  state.settings.includeLocalChanges = state.settings.includeLocalChanges === false;
+  applySettings();
+  await patchSettings({ includeLocalChanges: state.settings.includeLocalChanges });
+  await refreshAll();
+});
+els.swapSidesButton.addEventListener("click", async () => {
+  state.settings.swapDiffSides = !state.settings.swapDiffSides;
+  applySettings();
+  const selectedFile = state.files.find((file) => file.path === state.selectedPath);
+  renderFiles();
+  if (selectedFile) {
+    const displayStatus = visualStatus(selectedFile.status, state.settings.swapDiffSides);
+    els.diffStatusIcon.textContent = statusGlyph(displayStatus);
+    els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
+    els.diffStatusIcon.title = statusLabel(displayStatus);
+  }
+  renderDiff(state.diffRows, selectedFile);
+  await patchSettings({ swapDiffSides: state.settings.swapDiffSides });
+});
 els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile(-1));
 els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
 els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));
@@ -358,6 +442,13 @@ els.gitMetaButton.addEventListener("click", () => {
   if (!state.selectedPath) return;
   state.showGitMeta = !state.showGitMeta;
   renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
+});
+els.getFromBranchButton.addEventListener("click", getSelectedFilesFromBranch);
+els.fileContextMenu.addEventListener("contextmenu", (event) => event.preventDefault());
+document.addEventListener("click", (event) => {
+  if (!els.fileContextMenu.classList.contains("hidden") && !els.fileContextMenu.contains(event.target)) {
+    closeFileContextMenu();
+  }
 });
 
 document.querySelectorAll("input[name=fileView]").forEach((input) => {

@@ -258,6 +258,9 @@ async function main() {
   run(["switch", "main"]);
   run(["worktree", "add", featureWorktree, "feature/ui-diff"]);
   run(["worktree", "add", cleanupWorktree, "cleanup/docs"]);
+  await appendFile(join(featureWorktree, "web/index.html"), "\n<!-- local working-tree edit -->\n", "utf8");
+  await mkdir(join(featureWorktree, "scratch"), { recursive: true });
+  await writeFile(join(featureWorktree, "scratch/local-only.md"), "# Local only\n\nThis file is not committed.\n", "utf8");
   await mkdir(configDir, { recursive: true });
   await writeFile(join(configDir, "settings.json"), JSON.stringify({
     repoPath: featureWorktree,
@@ -267,6 +270,8 @@ async function main() {
     expandedPaths: [],
     showUnchangedContext: true,
     autoHideUnchanged: false,
+    includeLocalChanges: true,
+    swapDiffSides: false,
     sidebarWidth: 330
   }, null, 2) + "\n", "utf8");
   console.log(`Created fixture repo: ${repoDir}`);

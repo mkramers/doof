@@ -28,17 +28,27 @@ export function statusGlyph(status) {
   }[status] || "F";
 }
 
+export function visualStatus(status, swapped = false) {
+  if (!swapped) return status;
+  if (status === "A") return "D";
+  if (status === "D") return "A";
+  return status;
+}
+
 export function formatCount(value) {
   return value == null ? "-" : String(value);
 }
 
-export function appendChangeCounts(container, file) {
+export function appendChangeCounts(container, file, options = {}) {
+  const swapped = Boolean(options.swapped);
+  const addedValue = swapped ? file?.deleted : file?.added;
+  const deletedValue = swapped ? file?.added : file?.deleted;
   const added = document.createElement("span");
   added.className = "count-added";
-  added.textContent = `+${formatCount(file?.added)}`;
+  added.textContent = `+${formatCount(addedValue)}`;
   const deleted = document.createElement("span");
   deleted.className = "count-deleted";
-  deleted.textContent = `-${formatCount(file?.deleted)}`;
+  deleted.textContent = `-${formatCount(deletedValue)}`;
   container.append(added, deleted);
 }
 

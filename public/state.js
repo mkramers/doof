@@ -5,6 +5,7 @@ export const state = {
   files: [],
   visibleFiles: [],
   selectedPath: null,
+  selectedFilePaths: [],
   diffRows: [],
   diffChangeBlocks: [],
   expandedContextBlocks: {},

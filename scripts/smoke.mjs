@@ -9,11 +9,29 @@ async function get(path) {
   return payload;
 }
 
+async function patch(path, body) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || `${path} failed`);
+  return payload;
+}
+
 const repo = await get("/api/repo");
 const diff = await get(`/api/diff?target=${encodeURIComponent(repo.settings.compareBranch)}`);
 if (!repo.currentBranch) throw new Error("missing current branch");
 if (!Array.isArray(repo.branches) || repo.branches.length < 2) throw new Error("missing branches");
 if (!Array.isArray(diff.files) || diff.files.length < 3) throw new Error("expected fixture diff files");
+if (!diff.files.some((file) => file.path === "web/index.html" && file.localChange)) throw new Error("expected tracked local change marker");
+if (!diff.files.some((file) => file.path === "scratch/local-only.md" && file.localOnly)) throw new Error("expected local-only file marker");
+
+await patch("/api/settings", { includeLocalChanges: false });
+const branchOnlyDiff = await get(`/api/diff?target=${encodeURIComponent(repo.settings.compareBranch)}`);
+if (branchOnlyDiff.files.some((file) => file.path === "scratch/local-only.md")) throw new Error("local-only file should be excluded");
+await patch("/api/settings", { includeLocalChanges: true });
 
 const first = diff.files[0];
 const fileDiff = await get(`/api/file-diff?target=${encodeURIComponent(repo.settings.compareBranch)}&path=${encodeURIComponent(first.path)}`);

@@ -18,6 +18,11 @@ export function applySettings() {
   const treeMode = state.settings.fileView === "tree";
   els.expandAllButton.disabled = !treeMode;
   els.collapseAllButton.disabled = !treeMode;
+  els.localChangesButton.classList.toggle("active", state.settings.includeLocalChanges !== false);
+  els.localChangesButton.title = state.settings.includeLocalChanges === false
+    ? "Local working-tree changes are excluded"
+    : "Local working-tree changes are included";
+  els.swapSidesButton.classList.toggle("active", Boolean(state.settings.swapDiffSides));
   const autoHide = Boolean(state.settings.autoHideUnchanged);
   els.autoHideButton.classList.toggle("active", autoHide);
   els.showAllContextButton.hidden = !autoHide;

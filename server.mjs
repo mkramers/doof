@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
-import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
+import { readFile, writeFile, mkdir, stat, rm } from "node:fs/promises";
 import { createReadStream } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import { extname, join, normalize, relative } from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -22,6 +22,8 @@ const defaultSettings = {
   expandedPaths: [],
   showUnchangedContext: true,
   autoHideUnchanged: false,
+  includeLocalChanges: true,
+  swapDiffSides: false,
   sidebarWidth: 330
 };
 
@@ -126,15 +128,116 @@ function parseNumstat(output) {
   return stats;
 }
 
+function parsePorcelainStatus(output) {
+  const files = [];
+  if (!output) return files;
+  const parts = output.split("\0").filter(Boolean);
+  for (let index = 0; index < parts.length; index += 1) {
+    const entry = parts[index];
+    const code = entry.slice(0, 2);
+    if (code === "!!") continue;
+    const path = entry.slice(3);
+    if (code[0] === "R" || code[0] === "C") index += 1;
+    files.push({
+      path,
+      status: code === "??" ? "A" : code.includes("D") ? "D" : "M",
+      localStatus: code
+    });
+  }
+  return files;
+}
+
+function mergeDiffFiles({ branchNameStatus, branchNumstat, fullNameStatus, fullNumstat, localFiles, includeLocalChanges }) {
+  const branchFiles = parseNameStatus(branchNameStatus);
+  const branchStats = parseNumstat(branchNumstat);
+  const fullFiles = parseNameStatus(fullNameStatus || branchNameStatus);
+  const fullStats = parseNumstat(fullNumstat || branchNumstat);
+  const localByPath = new Map(localFiles.map((file) => [file.path, file]));
+  const filesByPath = new Map();
+
+  for (const file of branchFiles) {
+    filesByPath.set(file.path, {
+      ...file,
+      ...(branchStats.get(file.path) || { added: 0, deleted: 0 }),
+      localChange: localByPath.has(file.path),
+      localOnly: false,
+      localStatus: localByPath.get(file.path)?.localStatus || ""
+    });
+  }
+
+  if (!includeLocalChanges) return [...filesByPath.values()];
+
+  for (const file of fullFiles) {
+    const existing = filesByPath.get(file.path);
+    filesByPath.set(file.path, {
+      ...existing,
+      ...file,
+      ...(fullStats.get(file.path) || existing || { added: 0, deleted: 0 }),
+      localChange: localByPath.has(file.path) || existing?.localChange || false,
+      localOnly: !existing && localByPath.has(file.path),
+      localStatus: localByPath.get(file.path)?.localStatus || existing?.localStatus || ""
+    });
+  }
+
+  for (const local of localFiles) {
+    if (filesByPath.has(local.path)) continue;
+    filesByPath.set(local.path, {
+      status: local.status,
+      path: local.path,
+      added: 0,
+      deleted: 0,
+      localChange: true,
+      localOnly: true,
+      localStatus: local.localStatus
+    });
+  }
+
+  return [...filesByPath.values()];
+}
+
 function countLines(text) {
   if (!text) return 0;
   return text.endsWith("\n") ? text.split("\n").length - 1 : text.split("\n").length;
+}
+
+function isBinaryBuffer(buffer) {
+  return buffer.includes(0);
+}
+
+function addedRowsFromText(text) {
+  const lines = text.endsWith("\n") ? text.slice(0, -1).split("\n") : text.split("\n");
+  return lines.map((line, index) => ({
+    type: "add",
+    leftNumber: "",
+    leftText: "",
+    rightNumber: index + 1,
+    rightText: line
+  }));
 }
 
 async function blobLineCount(repoPath, revision, path) {
   if (!path) return 0;
   const output = await gitOrNull(["show", `${revision}:${path}`], repoPath);
   return countLines(output);
+}
+
+async function workingTreeLineCount(repoPath, path) {
+  try {
+    return countLines(await readFile(join(repoPath, path), "utf8"));
+  } catch {
+    return 0;
+  }
+}
+
+function safeRepoPath(repoPath, path) {
+  const fullPath = normalize(join(repoPath, path));
+  const relativePath = relative(repoPath, fullPath);
+  if (relativePath.startsWith("..") || relativePath === "" || relativePath.startsWith("/")) {
+    const error = new Error("path escapes repository");
+    error.status = 400;
+    throw error;
+  }
+  return fullPath;
 }
 
 function parseWorktrees(output) {
@@ -291,19 +394,47 @@ async function routeApi(req, res, pathname) {
     await git(["checkout", branch], settings.repoPath);
     return json(res, 200, { ...(await repoInfo(settings.repoPath)), settings });
   }
+  if (pathname === "/api/get-from-branch" && req.method === "POST") {
+    const { paths } = await readBody(req);
+    if (!Array.isArray(paths) || !paths.length) return json(res, 422, { error: "paths are required" });
+    const restored = [];
+    for (const path of paths) {
+      safeRepoPath(settings.repoPath, path);
+      const existsOnHead = await gitOrNull(["cat-file", "-e", `HEAD:${path}`], settings.repoPath);
+      if (existsOnHead == null) {
+        await rm(safeRepoPath(settings.repoPath, path), { force: true, recursive: true });
+      } else {
+        await git(["checkout", "HEAD", "--", path], settings.repoPath);
+      }
+      restored.push(path);
+    }
+    return json(res, 200, { restored });
+  }
   if (pathname === "/api/diff" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const target = url.searchParams.get("target") || settings.compareBranch;
-    const [nameStatus, numstat] = await Promise.all([
+    const includeLocalChanges = settings.includeLocalChanges !== false;
+    const [branchNameStatus, branchNumstat, localStatus, fullNameStatus, fullNumstat] = await Promise.all([
       git(["diff", "--name-status", "-M", `${target}..HEAD`], settings.repoPath),
-      git(["diff", "--numstat", "-M", `${target}..HEAD`], settings.repoPath)
+      git(["diff", "--numstat", "-M", `${target}..HEAD`], settings.repoPath),
+      includeLocalChanges ? git(["status", "--porcelain=v1", "--untracked-files=all", "-z"], settings.repoPath) : Promise.resolve(""),
+      includeLocalChanges ? git(["diff", "--name-status", "-M", target], settings.repoPath) : Promise.resolve(""),
+      includeLocalChanges ? git(["diff", "--numstat", "-M", target], settings.repoPath) : Promise.resolve("")
     ]);
-    const stats = parseNumstat(numstat);
-    const files = parseNameStatus(nameStatus).map((file) => ({
-      ...file,
-      ...(stats.get(file.path) || { added: 0, deleted: 0 })
+    const files = mergeDiffFiles({
+      branchNameStatus,
+      branchNumstat,
+      fullNameStatus,
+      fullNumstat,
+      localFiles: parsePorcelainStatus(localStatus),
+      includeLocalChanges
+    });
+    await Promise.all(files.map(async (file) => {
+      if (file.localOnly && file.localStatus === "??" && file.added === 0 && file.deleted === 0) {
+        file.added = await workingTreeLineCount(settings.repoPath, file.path);
+      }
     }));
-    return json(res, 200, { target, files });
+    return json(res, 200, { target, includeLocalChanges, files });
   }
   if (pathname === "/api/file-diff" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -311,16 +442,32 @@ async function routeApi(req, res, pathname) {
     const filePath = url.searchParams.get("path");
     const oldPath = url.searchParams.get("oldPath");
     const force = url.searchParams.get("force") === "1";
+    const includeLocalChanges = settings.includeLocalChanges !== false;
     if (!filePath) return json(res, 422, { error: "path is required" });
     const pathspec = oldPath ? [oldPath, filePath] : [filePath];
-    const numstat = await git(["diff", "--numstat", "-M", `${target}..HEAD`, "--", ...pathspec], settings.repoPath);
+    const diffBase = includeLocalChanges ? target : `${target}..HEAD`;
+    const localFiles = includeLocalChanges
+      ? parsePorcelainStatus(await git(["status", "--porcelain=v1", "--untracked-files=all", "-z", "--", filePath], settings.repoPath))
+      : [];
+    const isUntracked = localFiles.some((file) => file.path === filePath && file.localStatus === "??");
+    if (isUntracked) {
+      const buffer = await readFile(safeRepoPath(settings.repoPath, filePath));
+      if (isBinaryBuffer(buffer)) return json(res, 200, { target, path: filePath, binary: true, rows: [] });
+      const text = buffer.toString("utf8");
+      const lineCount = countLines(text);
+      if (!force && lineCount > fullDiffLineLimit) {
+        return json(res, 200, { target, path: filePath, tooLarge: true, lineCount, lineLimit: fullDiffLineLimit, rows: [] });
+      }
+      return json(res, 200, { target, path: filePath, lineCount, rows: addedRowsFromText(text), raw: text });
+    }
+    const numstat = await git(["diff", "--numstat", "-M", diffBase, "--", ...pathspec], settings.repoPath);
     const stats = parseNumstat(numstat).get(filePath);
     if (stats && stats.added == null && stats.deleted == null) {
       return json(res, 200, { target, path: filePath, oldPath, binary: true, rows: [] });
     }
     const [leftLines, rightLines] = await Promise.all([
       blobLineCount(settings.repoPath, target, oldPath || filePath),
-      blobLineCount(settings.repoPath, "HEAD", filePath)
+      includeLocalChanges ? workingTreeLineCount(settings.repoPath, filePath) : blobLineCount(settings.repoPath, "HEAD", filePath)
     ]);
     const lineCount = Math.max(leftLines, rightLines);
     if (!force && lineCount > fullDiffLineLimit) {
@@ -335,7 +482,7 @@ async function routeApi(req, res, pathname) {
       });
     }
     const contextLines = Math.max(lineCount, fullDiffLineLimit);
-    const output = await git(["diff", "--find-renames", `--unified=${contextLines}`, `${target}..HEAD`, "--", ...pathspec], settings.repoPath);
+    const output = await git(["diff", "--find-renames", `--unified=${contextLines}`, diffBase, "--", ...pathspec], settings.repoPath);
     return json(res, 200, { target, path: filePath, oldPath, lineCount, rows: parseUnifiedDiff(output), raw: output });
   }
   return false;

@@ -89,7 +89,8 @@ export function renderDiff(rows, file) {
       activeBlock = null;
       return;
     }
-    const { row, rowIndex } = entry;
+    const { row: sourceRow, rowIndex } = entry;
+    const row = displayRow(sourceRow);
     if (row.type === "meta" || row.type === "hunk") {
       if (!state.showGitMeta) return;
       const meta = document.createElement("div");
@@ -134,6 +135,40 @@ export function renderDiff(rows, file) {
   els.diffPanel.append(grid);
   renderDiffCount(state.diffChangeBlocks.length, file);
   requestAnimationFrame(renderDiffOverview);
+}
+
+function displayRow(row) {
+  if (!state.settings?.swapDiffSides) return row;
+  if (row.type === "add") {
+    return {
+      ...row,
+      type: "delete",
+      leftNumber: row.rightNumber,
+      leftText: row.rightText,
+      rightNumber: "",
+      rightText: ""
+    };
+  }
+  if (row.type === "delete") {
+    return {
+      ...row,
+      type: "add",
+      leftNumber: "",
+      leftText: "",
+      rightNumber: row.leftNumber,
+      rightText: row.leftText
+    };
+  }
+  if (row.type === "modify" || row.type === "context") {
+    return {
+      ...row,
+      leftNumber: row.rightNumber,
+      leftText: row.rightText,
+      rightNumber: row.leftNumber,
+      rightText: row.leftText
+    };
+  }
+  return row;
 }
 
 function renderEntries(rows) {
@@ -242,6 +277,7 @@ export function renderDiffNotice({ title, message, actionLabel, onAction, file }
 
 export function clearDiff(renderRepoBadges) {
   state.selectedPath = null;
+  state.selectedFilePaths = [];
   state.diffRows = [];
   state.diffChangeBlocks = [];
   state.currentChangeIndex = -1;
@@ -265,7 +301,7 @@ function renderDiffCount(changeCount, file) {
   changes.className = "count-total";
   changes.textContent = `${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
   els.diffCount.append(changes);
-  if (file) appendChangeCounts(els.diffCount, file);
+  if (file) appendChangeCounts(els.diffCount, file, { swapped: state.settings?.swapDiffSides });
 }
 
 export function setCurrentChange(changeIndex) {

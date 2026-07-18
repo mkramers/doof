@@ -76,7 +76,7 @@ input {
 
 .control-row {
   display: grid;
-  grid-template-columns: minmax(118px, 1fr) 32px 32px 32px;
+  grid-template-columns: minmax(108px, 1fr) 32px 32px 32px minmax(48px, 58px) 32px;
   align-items: center;
   gap: 6px;
   width: 100%;
@@ -209,6 +209,18 @@ input {
 
 .tree-action {
   padding: 0;
+}
+
+.local-toggle {
+  padding: 0 7px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.local-toggle.active {
+  color: #d8edff;
+  background: rgba(75, 147, 214, 0.22);
+  border-color: rgba(111, 182, 255, 0.44);
 }
 
 .ghost-button {
@@ -451,6 +463,53 @@ body.resizing #resizer {
   display: inline-flex;
   gap: 5px;
   align-items: center;
+}
+
+.local-change-tag {
+  border: 1px solid rgba(111, 182, 255, 0.28);
+  border-radius: 999px;
+  color: #b9d9ff;
+  background: rgba(111, 182, 255, 0.1);
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.local-only-tag {
+  color: #e7dcff;
+  background: rgba(179, 140, 255, 0.12);
+  border-color: rgba(179, 140, 255, 0.32);
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 168px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #252a32;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.38);
+}
+
+.context-menu.hidden {
+  display: none;
+}
+
+.context-menu-item {
+  width: 100%;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  padding: 7px 9px;
+  text-align: left;
+  font-size: 12px;
+}
+
+.context-menu-item:hover {
+  background: #314052;
 }
 
 .status {
