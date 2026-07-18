@@ -54,9 +54,7 @@ export function renderFiles() {
   els.fileList.append(summary);
 
   if (state.settings.fileView === "flat") {
-    const files = state.files
-      .slice()
-      .sort((a, b) => basename(a.path).localeCompare(basename(b.path)) || a.path.localeCompare(b.path));
+    const files = state.files.slice().sort(compareFilesByDisplayName);
     state.visibleFiles = files;
     files.forEach((file) => els.fileList.append(fileRow(file, basename(file.path), dirname(file.path), 0)));
     return;
@@ -89,7 +87,10 @@ export function revealFileInTree(path) {
 }
 
 export function orderedFiles() {
-  return state.files.slice().sort((a, b) => a.path.localeCompare(b.path));
+  if (state.settings?.fileView === "flat") return state.files.slice().sort(compareFilesByDisplayName);
+  const ordered = [];
+  walkTreeFiles(buildTree(state.files), ordered);
+  return ordered;
 }
 
 export async function selectAdjacentVisibleFile(direction) {
@@ -135,8 +136,19 @@ function renderTreeNode(node, depth) {
 
   node.files
     .slice()
-    .sort((a, b) => basename(a.path).localeCompare(basename(b.path)))
+    .sort(compareFilesByDisplayName)
     .forEach((file) => els.fileList.append(fileRow(file, basename(file.path), file.oldPath ? `renamed from ${file.oldPath}` : "", depth)));
+}
+
+function walkTreeFiles(node, ordered) {
+  [...node.folders.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((folder) => walkTreeFiles(folder, ordered));
+  node.files.slice().sort(compareFilesByDisplayName).forEach((file) => ordered.push(file));
+}
+
+function compareFilesByDisplayName(a, b) {
+  return basename(a.path).localeCompare(basename(b.path)) || a.path.localeCompare(b.path);
 }
 
 function folderRow(folder, depth) {
