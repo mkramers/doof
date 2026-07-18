@@ -129,6 +129,9 @@ async function selectFile(file, options = {}) {
     renderDiff(diff.rows);
     if (Number.isInteger(options.changeIndex)) {
       setCurrentChange(options.changeIndex);
+    } else {
+      els.diffPanel.scrollTop = 0;
+      updateOverviewViewport();
     }
   } catch (error) {
     showError(error);
