@@ -31,19 +31,21 @@ export function positionDiffOverview() {
   }
   const rect = els.diffPanel.getBoundingClientRect();
   els.diffOverview.classList.remove("hidden");
-  els.diffOverview.style.top = `${rect.top + 8}px`;
-  els.diffOverview.style.height = `${Math.max(48, rect.height - 16)}px`;
-  els.diffOverview.style.right = `${Math.max(10, window.innerWidth - rect.right + 12)}px`;
+  els.diffOverview.style.top = `${rect.top}px`;
+  els.diffOverview.style.height = `${rect.height}px`;
+  els.diffOverview.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`;
   updateOverviewViewport();
 }
 
 export function updateOverviewViewport() {
   if (els.diffOverview.classList.contains("hidden")) return;
-  const scrollable = Math.max(1, els.diffPanel.scrollHeight);
-  const topPct = els.diffPanel.scrollTop / scrollable;
-  const heightPct = Math.min(1, els.diffPanel.clientHeight / scrollable);
+  const maxScroll = Math.max(0, els.diffPanel.scrollHeight - els.diffPanel.clientHeight);
+  els.diffOverview.classList.toggle("not-scrollable", maxScroll <= 1);
+  if (maxScroll <= 1) return;
+  const topPct = els.diffPanel.scrollTop / Math.max(1, els.diffPanel.scrollHeight);
+  const heightPct = Math.min(1, els.diffPanel.clientHeight / Math.max(1, els.diffPanel.scrollHeight));
   els.diffViewport.style.top = `${topPct * 100}%`;
-  els.diffViewport.style.height = `${Math.max(12, heightPct * els.diffOverview.clientHeight)}px`;
+  els.diffViewport.style.height = `${Math.max(28, heightPct * els.diffOverview.clientHeight)}px`;
 }
 
 export function scrollDiffPanelToOverviewPoint(clientY) {

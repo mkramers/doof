@@ -642,23 +642,32 @@ body.resizing #resizer {
   min-height: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(142, 150, 162, 0.55) rgba(12, 15, 20, 0.6);
+  padding-right: 18px;
 }
 
 .diff-panel::-webkit-scrollbar {
-  width: 0;
-  height: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.diff-panel::-webkit-scrollbar-track {
+  background: rgba(12, 15, 20, 0.6);
+}
+
+.diff-panel::-webkit-scrollbar-thumb {
+  background: rgba(142, 150, 162, 0.55);
+  border: 3px solid rgba(12, 15, 20, 0.6);
+  border-radius: 999px;
 }
 
 .diff-overview {
   position: fixed;
   z-index: 6;
-  width: 18px;
-  border-radius: 6px;
-  background: rgba(12, 15, 20, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45), 0 8px 18px rgba(0, 0, 0, 0.32);
-  pointer-events: auto;
+  width: 14px;
+  background: transparent;
+  pointer-events: none;
 }
 
 .diff-overview.hidden {
@@ -669,10 +678,15 @@ body.resizing #resizer {
   position: absolute;
   left: 2px;
   right: 2px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.2);
-  outline: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: 1px solid rgba(255, 255, 255, 0.22);
   cursor: grab;
+  pointer-events: auto;
+}
+
+.diff-overview.not-scrollable .diff-viewport {
+  display: none;
 }
 
 .diff-viewport:active {
@@ -681,7 +695,7 @@ body.resizing #resizer {
 
 .overview-marker {
   position: absolute;
-  left: 3px;
+  left: 2px;
   width: 10px;
   min-width: 0;
   min-height: 7px;
@@ -690,6 +704,7 @@ body.resizing #resizer {
   border-radius: 3px;
   cursor: pointer;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
 }
 
 .overview-marker:hover {
