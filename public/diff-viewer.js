@@ -1,4 +1,5 @@
 import { els } from "./dom.js";
+import { appendChangeCounts } from "./path-utils.js";
 import { state } from "./state.js";
 
 export function scrollDiffPanelTo(element) {
@@ -66,11 +67,11 @@ export function renderDiffOverview() {
   positionDiffOverview();
 }
 
-export function renderDiff(rows) {
+export function renderDiff(rows, file) {
   state.diffRows = rows;
   state.diffChangeBlocks = [];
   els.diffPanel.replaceChildren();
-  els.gitMetaButton.textContent = state.showGitMeta ? "Hide Git info" : "Git info";
+  els.gitMetaButton.title = state.showGitMeta ? "Hide Git file metadata" : "Show Git file metadata";
   els.gitMetaButton.classList.toggle("active", state.showGitMeta);
 
   const grid = document.createElement("div");
@@ -122,15 +123,15 @@ export function renderDiff(rows) {
     grid.append(...cells);
   });
   els.diffPanel.append(grid);
-  els.diffCount.textContent = `${state.diffChangeBlocks.length} changes`;
+  renderDiffCount(state.diffChangeBlocks.length, file);
   requestAnimationFrame(renderDiffOverview);
 }
 
-export function renderDiffNotice({ title, message, actionLabel, onAction }) {
+export function renderDiffNotice({ title, message, actionLabel, onAction, file }) {
   state.diffRows = [];
   state.diffChangeBlocks = [];
   state.currentChangeIndex = -1;
-  els.diffCount.textContent = "0 changes";
+  renderDiffCount(0, file);
   els.diffPanel.replaceChildren();
   els.diffPanel.className = "diff-panel empty";
   els.diffOverview.classList.add("hidden");
@@ -160,16 +161,25 @@ export function clearDiff(renderRepoBadges) {
   state.currentChangeIndex = -1;
   els.diffTitle.textContent = "Select a file";
   els.diffSubtitle.textContent = "Choose a changed file from the left panel.";
-  els.diffStatus.textContent = "No file";
-  els.diffStatus.className = "diff-pill muted";
+  els.diffStatusIcon.textContent = "F";
+  els.diffStatusIcon.className = "diff-status-icon status-pill-muted";
+  els.diffStatusIcon.title = "No file";
   renderRepoBadges();
-  els.diffCount.textContent = "0 changes";
-  els.gitMetaButton.textContent = "Git info";
+  renderDiffCount(0);
   els.gitMetaButton.classList.remove("active");
   els.gitMetaButton.disabled = true;
   els.diffPanel.className = "diff-panel empty";
   els.diffPanel.innerHTML = `<div class="empty-state">No file selected</div>`;
   els.diffOverview.classList.add("hidden");
+}
+
+function renderDiffCount(changeCount, file) {
+  els.diffCount.replaceChildren();
+  const changes = document.createElement("span");
+  changes.className = "count-total";
+  changes.textContent = `${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
+  els.diffCount.append(changes);
+  if (file) appendChangeCounts(els.diffCount, file);
 }
 
 export function setCurrentChange(changeIndex) {

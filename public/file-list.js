@@ -1,5 +1,5 @@
 import { els } from "./dom.js";
-import { basename, dirname, fileKind, fileKindLabel, statusLabel } from "./path-utils.js";
+import { appendChangeCounts, basename, dirname, fileKind, fileKindLabel, statusLabel } from "./path-utils.js";
 import { state } from "./state.js";
 
 let callbacks = {
@@ -179,7 +179,7 @@ function fileRow(file, label, detail, depth) {
   path.textContent = detail;
   const stats = document.createElement("span");
   stats.className = "file-stats";
-  stats.textContent = `${file.added ?? "-"} + / ${file.deleted ?? "-"} -`;
+  appendChangeCounts(stats, file);
 
   button.append(status, name, path, stats);
   return button;

@@ -20,7 +20,7 @@ import {
   revealFileInTree,
   selectAdjacentVisibleFile
 } from "./file-list.js";
-import { basename, statusLabel } from "./path-utils.js";
+import { appendChangeCounts, basename, statusGlyph, statusLabel } from "./path-utils.js";
 import {
   closePalette,
   configurePalette,
@@ -117,8 +117,10 @@ async function selectFile(file, options = {}) {
   focusSelectedFile();
   els.diffTitle.textContent = basename(file.path);
   els.diffSubtitle.textContent = file.path;
-  els.diffStatus.textContent = statusLabel(file.status);
-  els.diffStatus.className = `diff-pill status-pill status-pill-${file.status}`;
+  els.diffStatusIcon.textContent = statusGlyph(file.status);
+  els.diffStatusIcon.className = `diff-status-icon status-pill-${file.status}`;
+  els.diffStatusIcon.title = statusLabel(file.status);
+  renderDiffCount(0, file);
   renderRepoBadges();
   els.gitMetaButton.disabled = false;
   els.diffPanel.className = "diff-panel";
@@ -131,7 +133,8 @@ async function selectFile(file, options = {}) {
     if (diff.binary) {
       renderDiffNotice({
         title: "Binary file",
-        message: "Binary files are not displayed in the diff viewer."
+        message: "Binary files are not displayed in the diff viewer.",
+        file
       });
       return;
     }
@@ -140,11 +143,12 @@ async function selectFile(file, options = {}) {
         title: "Large file",
         message: `${diff.lineCount.toLocaleString()} lines exceeds the ${diff.lineLimit.toLocaleString()} line preview limit.`,
         actionLabel: "Load full file",
-        onAction: () => selectFile(file, { ...options, forceFull: true })
+        onAction: () => selectFile(file, { ...options, forceFull: true }),
+        file
       });
       return;
     }
-    renderDiff(diff.rows);
+    renderDiff(diff.rows, file);
     if (Number.isInteger(options.changeIndex)) {
       setCurrentChange(options.changeIndex);
     } else {
@@ -158,6 +162,15 @@ async function selectFile(file, options = {}) {
   } catch (error) {
     showError(error);
   }
+}
+
+function renderDiffCount(changeCount, file) {
+  els.diffCount.replaceChildren();
+  const changes = document.createElement("span");
+  changes.className = "count-total";
+  changes.textContent = `${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
+  els.diffCount.append(changes);
+  if (file) appendChangeCounts(els.diffCount, file);
 }
 
 async function moveToFileDifference(fileIndex, changeIndex) {
@@ -303,6 +316,10 @@ els.repoMenu.addEventListener("click", (event) => {
 els.refreshButton.addEventListener("click", refreshAll);
 els.expandAllButton.addEventListener("click", expandAllFolders);
 els.collapseAllButton.addEventListener("click", collapseAllFolders);
+els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile(-1));
+els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
+els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));
+els.nextDiffButton.addEventListener("click", () => navigateDifference(1));
 els.diffPanel.addEventListener("scroll", updateOverviewViewport);
 window.addEventListener("resize", positionDiffOverview);
 els.diffOverview.addEventListener("pointerdown", (event) => {
@@ -323,7 +340,7 @@ els.diffOverview.addEventListener("pointerup", (event) => {
 els.gitMetaButton.addEventListener("click", () => {
   if (!state.selectedPath) return;
   state.showGitMeta = !state.showGitMeta;
-  renderDiff(state.diffRows);
+  renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
 });
 
 document.querySelectorAll("input[name=fileView]").forEach((input) => {

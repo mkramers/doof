@@ -18,6 +18,30 @@ export function statusLabel(status) {
   }[status] || status;
 }
 
+export function statusGlyph(status) {
+  return {
+    A: "+",
+    D: "-",
+    M: "M",
+    R: "R",
+    C: "C"
+  }[status] || "F";
+}
+
+export function formatCount(value) {
+  return value == null ? "-" : String(value);
+}
+
+export function appendChangeCounts(container, file) {
+  const added = document.createElement("span");
+  added.className = "count-added";
+  added.textContent = `+${formatCount(file?.added)}`;
+  const deleted = document.createElement("span");
+  deleted.className = "count-deleted";
+  deleted.textContent = `-${formatCount(file?.deleted)}`;
+  container.append(added, deleted);
+}
+
 export function fileKind(path) {
   const ext = path.split(".").at(-1)?.toLowerCase();
   if (["py", "pyw"].includes(ext)) return "python";
