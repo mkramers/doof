@@ -1,6 +1,7 @@
 export const state = {
   settings: null,
   repo: null,
+  repos: [],
   worktrees: [],
   files: [],
   visibleFiles: [],

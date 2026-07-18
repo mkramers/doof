@@ -11,6 +11,7 @@ import {
   updateOverviewViewport
 } from "./diff-viewer.js";
 import {
+  allFolderPaths,
   collapseAllFolders,
   configureFileList,
   expandAllFolders,
@@ -49,6 +50,10 @@ configurePalette({
 function renderRepoBadges() {
   const base = state.settings?.compareBranch || "base";
   const current = state.repo?.currentBranch || "current";
+  const repo = state.repos.find((item) => item.path === state.settings?.repoPath);
+  const repoName = repo?.label || basename(state.repo?.root || state.settings?.repoPath || "repository");
+  els.repoValue.textContent = repoName;
+  els.repoRow.title = state.repo?.root || state.settings?.repoPath || "Choose repository";
   els.currentBranchValue.textContent = current;
   els.diffBranchValue.textContent = base;
   els.currentBranchRow.title = `Current branch: ${current}`;
@@ -70,6 +75,7 @@ async function refreshAll() {
     applySettings();
     renderRepoBadges();
     await refreshWorktrees();
+    renderRepoBadges();
     await refreshDiff();
   } catch (error) {
     showError(error);
@@ -78,11 +84,11 @@ async function refreshAll() {
 
 async function refreshWorktrees() {
   try {
-    const payload = await api("/api/worktrees");
-    state.worktrees = payload.worktrees;
+    const payload = await api("/api/repos");
+    state.repos = payload.repos;
     renderRepoMenu();
   } catch {
-    state.worktrees = [];
+    state.repos = [];
   }
 }
 
@@ -297,16 +303,18 @@ async function navigateDifference(direction) {
 
 function renderRepoMenu() {
   els.repoList.replaceChildren();
-  state.worktrees.forEach((worktree) => {
+  state.repos.forEach((repo) => {
     const row = document.createElement("button");
-    row.className = `menu-item ${worktree.path === state.settings.repoPath ? "active" : ""}`;
-    row.addEventListener("click", () => switchRepo(worktree.path));
+    row.className = `menu-item ${repo.path === state.settings.repoPath ? "active" : ""}`;
+    row.disabled = !repo.available;
+    row.title = repo.available ? repo.path : `${repo.path} is not a Git repository`;
+    row.addEventListener("click", () => switchRepo(repo.path));
     const branch = document.createElement("span");
     branch.className = "menu-branch";
-    branch.textContent = worktree.branch || basename(worktree.path);
+    branch.textContent = repo.label || basename(repo.path);
     const path = document.createElement("span");
     path.className = "menu-path";
-    path.textContent = worktree.path;
+    path.textContent = repo.available ? repo.path : `${repo.path} (unavailable)`;
     row.append(branch, path);
     els.repoList.append(row);
   });
@@ -403,6 +411,7 @@ els.palette.addEventListener("click", (event) => {
   if (event.target === els.palette) closePalette();
 });
 
+els.repoRow.addEventListener("click", () => els.repoMenu.classList.remove("hidden"));
 els.currentBranchRow.addEventListener("click", () => openPalette("current"));
 els.diffBranchRow.addEventListener("click", () => openPalette("diff"));
 
@@ -492,9 +501,13 @@ document.querySelectorAll("input[name=fileView]").forEach((input) => {
   input.addEventListener("change", async () => {
     if (input.checked) {
       state.settings.fileView = input.value;
+      if (input.value === "tree") state.settings.expandedPaths = allFolderPaths();
       applySettings();
       renderFiles();
-      await patchSettings({ fileView: input.value });
+      await patchSettings({
+        fileView: input.value,
+        expandedPaths: state.settings.expandedPaths
+      });
     }
   });
 });

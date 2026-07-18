@@ -159,6 +159,13 @@ input {
   border: 1px solid rgba(111, 182, 255, 0.36);
 }
 
+.repo-row {
+  color: #dcf0e2;
+  background: rgba(83, 178, 107, 0.14);
+  border-color: rgba(83, 178, 107, 0.32);
+  box-shadow: inset 3px 0 0 rgba(83, 178, 107, 0.75);
+}
+
 .segmented {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1041,6 +1048,15 @@ body.resizing #resizer {
 .menu-item:hover,
 .menu-item.active {
   background: var(--selection);
+}
+
+.menu-item:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.menu-item:disabled:hover {
+  background: transparent;
 }
 
 .menu-branch {

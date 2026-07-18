@@ -22,6 +22,7 @@ Open `http://localhost:5173`.
 
 - `Cmd+K` / `Ctrl+K` opens a fuzzy branch prompt.
 - The left panel shows two branch rows: `CURRENT:` and `DIFF:`.
+- The left panel also has a `REPO:` row for switching between configured repositories.
 - Clicking `CURRENT:` opens the branch palette in checkout mode.
 - Clicking `DIFF:` or pressing `Cmd+K` / `Ctrl+K` opens the branch palette in diff mode.
 - The current branch is disabled in the palette.

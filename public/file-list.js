@@ -233,7 +233,7 @@ function isExpanded(path) {
   return state.settings.expandedPaths.includes(path);
 }
 
-function allFolderPaths() {
+export function allFolderPaths() {
   const tree = buildTree(state.files);
   const paths = [];
   function walk(node) {

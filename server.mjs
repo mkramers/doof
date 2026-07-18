@@ -10,12 +10,17 @@ const publicDir = join(rootDir, "public");
 const configDir = join(rootDir, "config");
 const settingsPath = join(configDir, "settings.json");
 const defaultRepoPath = join(rootDir, "test-fixtures", "repo-feature-ui");
+const altisRepoPath = "/Users/mk/altis/ml-serve";
 const port = Number(process.env.PORT || 5173);
 const host = process.env.HOST || "127.0.0.1";
 const fullDiffLineLimit = 2500;
 
 const defaultSettings = {
   repoPath: defaultRepoPath,
+  repoChoices: [
+    { label: "Diff fixture", path: defaultRepoPath },
+    { label: "ml-serve", path: altisRepoPath }
+  ],
   compareBranch: "main",
   fileView: "tree",
   selectedPath: null,
@@ -48,6 +53,12 @@ async function loadSettings() {
 async function saveSettings(next) {
   await mkdir(configDir, { recursive: true });
   await writeFile(settingsPath, JSON.stringify(next, null, 2) + "\n", "utf8");
+}
+
+function repoChoices(settings) {
+  return Array.isArray(settings.repoChoices) && settings.repoChoices.length
+    ? settings.repoChoices
+    : defaultSettings.repoChoices;
 }
 
 function git(args, cwd) {
@@ -372,6 +383,14 @@ async function routeApi(req, res, pathname) {
   if (pathname === "/api/repo" && req.method === "GET") {
     const info = await repoInfo(settings.repoPath);
     return json(res, 200, { ...info, settings });
+  }
+  if (pathname === "/api/repos" && req.method === "GET") {
+    const repos = await Promise.all(repoChoices(settings).map(async (repo) => ({
+      ...repo,
+      active: repo.path === settings.repoPath,
+      available: (await gitOrNull(["rev-parse", "--show-toplevel"], repo.path)) != null
+    })));
+    return json(res, 200, { repos, activePath: settings.repoPath });
   }
   if (pathname === "/api/worktrees" && req.method === "GET") {
     const root = await git(["rev-parse", "--show-toplevel"], settings.repoPath);

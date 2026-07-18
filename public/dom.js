@@ -1,6 +1,8 @@
 export const els = {
   app: document.querySelector("#app"),
   sidebar: document.querySelector("#sidebar"),
+  repoRow: document.querySelector("#repoRow"),
+  repoValue: document.querySelector("#repoValue"),
   currentBranchRow: document.querySelector("#currentBranchRow"),
   diffBranchRow: document.querySelector("#diffBranchRow"),
   currentBranchValue: document.querySelector("#currentBranchValue"),

@@ -11,6 +11,10 @@
       <aside id="sidebar">
         <header class="topbar sidebar-header">
           <div class="badge-row">
+            <button id="repoRow" class="branch-row repo-row" title="Choose repository">
+              <span class="branch-row-label">REPO:</span>
+              <span id="repoValue" class="branch-row-name">Loading...</span>
+            </button>
             <button id="currentBranchRow" class="branch-row current-branch-row" title="Choose current branch">
               <span class="branch-row-label">CURRENT:</span>
               <span id="currentBranchValue" class="branch-row-name">Loading...</span>
@@ -79,7 +83,7 @@
 
     <div id="repoMenu" class="menu hidden">
       <div class="menu-box">
-        <div class="menu-title">Worktrees</div>
+        <div class="menu-title">Repositories</div>
         <div id="repoList" class="menu-list"></div>
       </div>
     </div>

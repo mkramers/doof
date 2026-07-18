@@ -264,6 +264,10 @@ async function main() {
   await mkdir(configDir, { recursive: true });
   await writeFile(join(configDir, "settings.json"), JSON.stringify({
     repoPath: featureWorktree,
+    repoChoices: [
+      { label: "Diff fixture", path: featureWorktree },
+      { label: "ml-serve", path: "/Users/mk/altis/ml-serve" }
+    ],
     compareBranch: "main",
     fileView: "tree",
     selectedPath: null,
