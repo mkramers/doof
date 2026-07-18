@@ -1,0 +1,21 @@
+import { api } from "./api.js";
+import { els } from "./dom.js";
+import { state } from "./state.js";
+
+export async function patchSettings(patch) {
+  state.settings = await api("/api/settings", {
+    method: "PATCH",
+    body: JSON.stringify(patch)
+  });
+  applySettings();
+}
+
+export function applySettings() {
+  document.documentElement.style.setProperty("--sidebar-width", `${state.settings.sidebarWidth}px`);
+  document.querySelectorAll("input[name=fileView]").forEach((input) => {
+    input.checked = input.value === state.settings.fileView;
+  });
+  const treeMode = state.settings.fileView === "tree";
+  els.expandAllButton.disabled = !treeMode;
+  els.collapseAllButton.disabled = !treeMode;
+}

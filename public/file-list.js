@@ -1,0 +1,224 @@
+import { els } from "./dom.js";
+import { basename, dirname, fileKind, fileKindLabel, statusLabel } from "./path-utils.js";
+import { state } from "./state.js";
+
+let callbacks = {
+  patchSettings: async () => {},
+  selectFile: async () => {},
+  showError: () => {}
+};
+
+export function configureFileList(nextCallbacks) {
+  callbacks = { ...callbacks, ...nextCallbacks };
+}
+
+export async function expandAllFolders() {
+  if (state.settings.fileView !== "tree") return;
+  state.settings.expandedPaths = allFolderPaths();
+  renderFiles();
+  await callbacks.patchSettings({ expandedPaths: state.settings.expandedPaths });
+}
+
+export async function collapseAllFolders() {
+  if (state.settings.fileView !== "tree") return;
+  state.settings.expandedPaths = [];
+  renderFiles();
+  await callbacks.patchSettings({ expandedPaths: [] });
+}
+
+export function renderFiles() {
+  state.visibleFiles = [];
+  els.fileList.replaceChildren();
+  if (!state.files.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No changed files";
+    els.fileList.append(empty);
+    return;
+  }
+
+  const summary = document.createElement("div");
+  summary.className = "folder-row root-row";
+  summary.style.paddingLeft = "8px";
+  const twisty = document.createElement("span");
+  twisty.className = "twisty";
+  twisty.textContent = "⌄";
+  const icon = document.createElement("span");
+  icon.className = "folder-icon";
+  const name = document.createElement("span");
+  name.className = "folder-name";
+  name.textContent = `${state.files.length} files`;
+  const count = document.createElement("span");
+  count.className = "folder-count";
+  summary.append(twisty, icon, name, count);
+  els.fileList.append(summary);
+
+  if (state.settings.fileView === "flat") {
+    const files = state.files
+      .slice()
+      .sort((a, b) => basename(a.path).localeCompare(basename(b.path)) || a.path.localeCompare(b.path));
+    state.visibleFiles = files;
+    files.forEach((file) => els.fileList.append(fileRow(file, basename(file.path), dirname(file.path), 0)));
+    return;
+  }
+
+  const tree = buildTree(state.files);
+  renderTreeNode(tree, 0);
+}
+
+export function focusSelectedFile() {
+  const row = els.fileList.querySelector(`.file-row[data-path="${CSS.escape(state.selectedPath || "")}"]`);
+  if (!row) return;
+  row.focus({ preventScroll: true });
+  row.scrollIntoView({ block: "nearest" });
+}
+
+export function revealFileInTree(path) {
+  if (state.settings.fileView !== "tree") return false;
+  const expanded = new Set(state.settings.expandedPaths);
+  let changed = false;
+  for (const parentPath of parentFolderPaths(path)) {
+    if (!expanded.has(parentPath)) {
+      expanded.add(parentPath);
+      changed = true;
+    }
+  }
+  if (!changed) return false;
+  state.settings.expandedPaths = [...expanded].sort();
+  return true;
+}
+
+export function orderedFiles() {
+  return state.files.slice().sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export async function selectAdjacentVisibleFile(direction) {
+  const files = state.visibleFiles.length ? state.visibleFiles : orderedFiles();
+  if (!files.length) return;
+  const currentIndex = Math.max(0, files.findIndex((file) => file.path === state.selectedPath));
+  const nextIndex = Math.max(0, Math.min(files.length - 1, currentIndex + direction));
+  await callbacks.selectFile(files[nextIndex]);
+}
+
+function buildTree(files) {
+  const root = { name: "", path: "", folders: new Map(), files: [], count: 0 };
+  for (const file of files) {
+    let node = root;
+    const parts = file.path.split("/");
+    parts.slice(0, -1).forEach((part, index) => {
+      const path = parts.slice(0, index + 1).join("/");
+      if (!node.folders.has(part)) {
+        node.folders.set(part, { name: part, path, folders: new Map(), files: [], count: 0 });
+      }
+      node = node.folders.get(part);
+    });
+    node.files.push(file);
+  }
+  countTree(root);
+  return root;
+}
+
+function countTree(node) {
+  let count = node.files.length;
+  for (const child of node.folders.values()) count += countTree(child);
+  node.count = count;
+  return count;
+}
+
+function renderTreeNode(node, depth) {
+  [...node.folders.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((folder) => {
+      els.fileList.append(folderRow(folder, depth));
+      if (isExpanded(folder.path)) renderTreeNode(folder, depth + 1);
+    });
+
+  node.files
+    .slice()
+    .sort((a, b) => basename(a.path).localeCompare(basename(b.path)))
+    .forEach((file) => els.fileList.append(fileRow(file, basename(file.path), file.oldPath ? `renamed from ${file.oldPath}` : "", depth)));
+}
+
+function folderRow(folder, depth) {
+  const button = document.createElement("button");
+  button.className = "folder-row";
+  button.style.paddingLeft = `${18 + depth * 26}px`;
+  button.addEventListener("click", () => setExpanded(folder.path, !isExpanded(folder.path)));
+
+  const twisty = document.createElement("span");
+  twisty.className = "twisty";
+  twisty.textContent = isExpanded(folder.path) ? "⌄" : "›";
+  const icon = document.createElement("span");
+  icon.className = "folder-icon";
+  const name = document.createElement("span");
+  name.className = "folder-name";
+  name.textContent = folder.name;
+  const count = document.createElement("span");
+  count.className = "folder-count";
+  count.textContent = `${folder.count} files`;
+
+  button.append(twisty, icon, name, count);
+  return button;
+}
+
+function fileRow(file, label, detail, depth) {
+  if (!state.visibleFiles.includes(file)) state.visibleFiles.push(file);
+  const button = document.createElement("button");
+  button.className = `file-row file-kind-${fileKind(file.path)} ${file.path === state.selectedPath ? "selected" : ""}`;
+  button.dataset.path = file.path;
+  button.tabIndex = 0;
+  button.style.paddingLeft = `${48 + depth * 26}px`;
+  button.title = file.oldPath ? `${file.oldPath} -> ${file.path}` : file.path;
+  button.addEventListener("click", () => callbacks.selectFile(file));
+
+  const status = document.createElement("span");
+  status.className = `status file-icon status-${file.status}`;
+  status.title = `${statusLabel(file.status)} ${fileKind(file.path)} file`;
+  status.textContent = fileKindLabel(file.path);
+  const name = document.createElement("span");
+  name.className = "file-name";
+  name.textContent = label;
+  const path = document.createElement("span");
+  path.className = "file-path";
+  path.textContent = detail;
+  const stats = document.createElement("span");
+  stats.className = "file-stats";
+  stats.textContent = `${file.added ?? "-"} + / ${file.deleted ?? "-"} -`;
+
+  button.append(status, name, path, stats);
+  return button;
+}
+
+async function setExpanded(path, expanded) {
+  const paths = new Set(state.settings.expandedPaths);
+  if (expanded) paths.add(path);
+  else paths.delete(path);
+  await callbacks.patchSettings({ expandedPaths: [...paths].sort() });
+  renderFiles();
+}
+
+function isExpanded(path) {
+  return state.settings.expandedPaths.includes(path);
+}
+
+function allFolderPaths() {
+  const tree = buildTree(state.files);
+  const paths = [];
+  function walk(node) {
+    for (const child of node.folders.values()) {
+      paths.push(child.path);
+      walk(child);
+    }
+  }
+  walk(tree);
+  return paths.sort();
+}
+
+function parentFolderPaths(path) {
+  const parts = path.split("/");
+  const paths = [];
+  for (let index = 1; index < parts.length; index += 1) {
+    paths.push(parts.slice(0, index).join("/"));
+  }
+  return paths;
+}

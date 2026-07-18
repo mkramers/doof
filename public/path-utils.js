@@ -1,0 +1,41 @@
+export function basename(path) {
+  return path.split("/").filter(Boolean).at(-1) || path;
+}
+
+export function dirname(path) {
+  const parts = path.split("/");
+  parts.pop();
+  return parts.join("/");
+}
+
+export function statusLabel(status) {
+  return {
+    A: "Added",
+    D: "Deleted",
+    M: "Modified",
+    R: "Moved",
+    C: "Copied"
+  }[status] || status;
+}
+
+export function fileKind(path) {
+  const ext = path.split(".").at(-1)?.toLowerCase();
+  if (["py", "pyw"].includes(ext)) return "python";
+  if (["yml", "yaml"].includes(ext)) return "yaml";
+  if (["ts", "tsx", "js", "jsx"].includes(ext)) return "code";
+  if (["md", "markdown"].includes(ext)) return "markdown";
+  if (["json"].includes(ext)) return "json";
+  return "generic";
+}
+
+export function fileKindLabel(path) {
+  const kind = fileKind(path);
+  return {
+    python: "Py",
+    yaml: "Y",
+    code: "TS",
+    markdown: "Md",
+    json: "{}",
+    generic: "F"
+  }[kind];
+}

@@ -9,6 +9,13 @@ npm run test-repo
 npm run dev
 ```
 
+Or with `just`:
+
+```sh
+just test-repo
+just dev
+```
+
 Open `http://localhost:5173`.
 
 ## Current Features
