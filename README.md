@@ -32,6 +32,7 @@ Open `http://localhost:5173`.
 - Flat mode shows filename plus parent path, similar to JetBrains' compact list.
 - Add, delete, modify, copy, and rename statuses are colored in the file panel.
 - Side-by-side diff view for a selected file with paired modified rows and character-level highlights.
+- Optional persisted auto-hide mode collapses unchanged context with per-section `Show more` controls and a `Show all` toolbar action.
 - Right-side diff overview gutter shows change locations relative to the scrollable file.
 - Keyboard navigation:
   - `ArrowDown` / `ArrowUp` moves through changed files in the visible list/tree.

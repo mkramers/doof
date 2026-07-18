@@ -21,6 +21,7 @@ const defaultSettings = {
   selectedPath: null,
   expandedPaths: [],
   showUnchangedContext: true,
+  autoHideUnchanged: false,
   sidebarWidth: 330
 };
 

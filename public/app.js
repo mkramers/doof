@@ -113,6 +113,7 @@ async function selectFile(file, options = {}) {
     }).catch(showError);
   }
   state.currentChangeIndex = -1;
+  state.expandedContextBlocks = {};
   renderFiles();
   focusSelectedFile();
   els.diffTitle.textContent = basename(file.path);
@@ -127,7 +128,7 @@ async function selectFile(file, options = {}) {
   els.diffPanel.textContent = "Loading...";
   const query = new URLSearchParams({ target: state.settings.compareBranch, path: file.path });
   if (file.oldPath) query.set("oldPath", file.oldPath);
-  if (options.forceFull) query.set("force", "1");
+  if (options.forceFull || state.forceLoadedPaths[file.path]) query.set("force", "1");
   try {
     const diff = await api(`/api/file-diff?${query}`);
     if (diff.binary) {
@@ -143,7 +144,10 @@ async function selectFile(file, options = {}) {
         title: "Large file",
         message: `${diff.lineCount.toLocaleString()} lines exceeds the ${diff.lineLimit.toLocaleString()} line preview limit.`,
         actionLabel: "Load full file",
-        onAction: () => selectFile(file, { ...options, forceFull: true }),
+        onAction: () => {
+          state.forceLoadedPaths[file.path] = true;
+          selectFile(file, { ...options, forceFull: true });
+        },
         file
       });
       return;
@@ -320,6 +324,19 @@ els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile
 els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
 els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));
 els.nextDiffButton.addEventListener("click", () => navigateDifference(1));
+els.autoHideButton.addEventListener("click", async () => {
+  if (!state.settings) return;
+  state.settings.autoHideUnchanged = !state.settings.autoHideUnchanged;
+  state.expandedContextBlocks = {};
+  applySettings();
+  if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
+  await patchSettings({ autoHideUnchanged: state.settings.autoHideUnchanged });
+});
+els.showAllContextButton.addEventListener("click", () => {
+  if (!state.selectedPath) return;
+  state.expandedContextBlocks = { all: true };
+  renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
+});
 els.diffPanel.addEventListener("scroll", updateOverviewViewport);
 window.addEventListener("resize", positionDiffOverview);
 els.diffOverview.addEventListener("pointerdown", (event) => {

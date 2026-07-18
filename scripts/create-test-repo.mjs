@@ -266,6 +266,7 @@ async function main() {
     selectedPath: null,
     expandedPaths: [],
     showUnchangedContext: true,
+    autoHideUnchanged: false,
     sidebarWidth: 330
   }, null, 2) + "\n", "utf8");
   console.log(`Created fixture repo: ${repoDir}`);

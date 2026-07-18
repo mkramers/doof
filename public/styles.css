@@ -715,6 +715,35 @@ body.resizing #resizer {
   display: none;
 }
 
+.context-gap-row {
+  grid-column: 1 / -1;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+  background: #171c23;
+  border-block: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+}
+
+.context-gap-button {
+  border: 1px solid rgba(111, 182, 255, 0.28);
+  border-radius: 5px;
+  background: rgba(111, 182, 255, 0.1);
+  color: #b9d9ff;
+  cursor: pointer;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+.context-gap-button:hover {
+  background: rgba(111, 182, 255, 0.18);
+  color: var(--text);
+}
+
 .context .left,
 .context .right {
   color: #d4d8df;

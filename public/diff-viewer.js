@@ -2,6 +2,9 @@ import { els } from "./dom.js";
 import { appendChangeCounts } from "./path-utils.js";
 import { state } from "./state.js";
 
+const defaultContextLines = 3;
+const contextExpandStep = 20;
+
 export function scrollDiffPanelTo(element) {
   const panel = els.diffPanel;
   const panelRect = panel.getBoundingClientRect();
@@ -80,7 +83,13 @@ export function renderDiff(rows, file) {
   selectedBlock.className = "selected-change-block hidden";
   grid.append(selectedBlock);
   let activeBlock = null;
-  rows.forEach((row, rowIndex) => {
+  renderEntries(rows).forEach((entry) => {
+    if (entry.type === "context-gap") {
+      grid.append(contextGapRow(entry));
+      activeBlock = null;
+      return;
+    }
+    const { row, rowIndex } = entry;
     if (row.type === "meta" || row.type === "hunk") {
       if (!state.showGitMeta) return;
       const meta = document.createElement("div");
@@ -125,6 +134,81 @@ export function renderDiff(rows, file) {
   els.diffPanel.append(grid);
   renderDiffCount(state.diffChangeBlocks.length, file);
   requestAnimationFrame(renderDiffOverview);
+}
+
+function renderEntries(rows) {
+  const entries = [];
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    if (row.type !== "context" || !state.settings?.autoHideUnchanged || state.expandedContextBlocks.all) {
+      entries.push({ type: "row", row, rowIndex: index });
+      continue;
+    }
+
+    const start = index;
+    while (rows[index + 1]?.type === "context") index += 1;
+    const end = index;
+    const length = end - start + 1;
+    if (length <= defaultContextLines * 2) {
+      for (let rowIndex = start; rowIndex <= end; rowIndex += 1) {
+        entries.push({ type: "row", row: rows[rowIndex], rowIndex });
+      }
+      continue;
+    }
+
+    const key = `${start}-${end}`;
+    const expanded = state.expandedContextBlocks[key] || {};
+    const topCount = Math.min(length, expanded.all ? length : expanded.top || defaultContextLines);
+    const bottomCount = Math.min(length - topCount, expanded.all ? 0 : expanded.bottom || defaultContextLines);
+    const topEnd = start + topCount - 1;
+    const bottomStart = end - bottomCount + 1;
+
+    for (let rowIndex = start; rowIndex <= topEnd; rowIndex += 1) {
+      entries.push({ type: "row", row: rows[rowIndex], rowIndex });
+    }
+    const hiddenCount = Math.max(0, bottomStart - topEnd - 1);
+    if (hiddenCount > 0) {
+      entries.push({ type: "context-gap", key, start, end, hiddenCount });
+    }
+    for (let rowIndex = Math.max(topEnd + 1, bottomStart); rowIndex <= end; rowIndex += 1) {
+      entries.push({ type: "row", row: rows[rowIndex], rowIndex });
+    }
+  }
+  return entries;
+}
+
+function contextGapRow(entry) {
+  const row = document.createElement("div");
+  row.className = "context-gap-row";
+  const label = document.createElement("span");
+  label.textContent = `${entry.hiddenCount} unchanged ${entry.hiddenCount === 1 ? "line" : "lines"}`;
+  const showUp = contextButton("Show more ↑", () => expandContext(entry, "top"));
+  const showDown = contextButton("Show more ↓", () => expandContext(entry, "bottom"));
+  const showAll = contextButton("Show all", () => expandContext(entry, "all"));
+  row.append(showUp, label, showDown, showAll);
+  return row;
+}
+
+function contextButton(label, onClick) {
+  const button = document.createElement("button");
+  button.className = "context-gap-button";
+  button.type = "button";
+  button.textContent = label;
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function expandContext(entry, direction) {
+  const current = state.expandedContextBlocks[entry.key] || {};
+  if (direction === "all") {
+    state.expandedContextBlocks[entry.key] = { all: true };
+  } else {
+    state.expandedContextBlocks[entry.key] = {
+      ...current,
+      [direction]: (current[direction] || defaultContextLines) + contextExpandStep
+    };
+  }
+  renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
 }
 
 export function renderDiffNotice({ title, message, actionLabel, onAction, file }) {

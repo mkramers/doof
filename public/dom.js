@@ -15,6 +15,8 @@ export const els = {
   nextFileButton: document.querySelector("#nextFileButton"),
   previousDiffButton: document.querySelector("#previousDiffButton"),
   nextDiffButton: document.querySelector("#nextDiffButton"),
+  autoHideButton: document.querySelector("#autoHideButton"),
+  showAllContextButton: document.querySelector("#showAllContextButton"),
   diffTitle: document.querySelector("#diffTitle"),
   diffSubtitle: document.querySelector("#diffSubtitle"),
   diffStatusIcon: document.querySelector("#diffStatusIcon"),

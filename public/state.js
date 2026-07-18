@@ -7,6 +7,8 @@ export const state = {
   selectedPath: null,
   diffRows: [],
   diffChangeBlocks: [],
+  expandedContextBlocks: {},
+  forceLoadedPaths: {},
   currentChangeIndex: -1,
   showGitMeta: false,
   selectedBranchIndex: 0,

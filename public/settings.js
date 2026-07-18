@@ -18,4 +18,5 @@ export function applySettings() {
   const treeMode = state.settings.fileView === "tree";
   els.expandAllButton.disabled = !treeMode;
   els.collapseAllButton.disabled = !treeMode;
+  els.autoHideButton.classList.toggle("active", Boolean(state.settings.autoHideUnchanged));
 }
