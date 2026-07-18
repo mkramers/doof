@@ -74,7 +74,7 @@ export function revealFileInTree(path) {
 }
 
 export function orderedFiles() {
-  if (state.settings?.fileView === "flat") return state.files.slice().sort(compareFilesByDisplayName);
+  if (state.settings?.fileView === "flat") return state.files.slice().sort(compareFilesByPath);
   const ordered = [];
   walkTreeFiles(buildTree(state.files), ordered);
   return ordered;
@@ -114,28 +114,41 @@ function countTree(node) {
 }
 
 function renderTreeNode(node, depth) {
-  [...node.folders.values()]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((folder) => {
+  const children = [
+    ...[...node.folders.values()].map((folder) => ({ type: "folder", name: folder.name, folder })),
+    ...node.files.map((file) => ({ type: "file", name: basename(file.path), file }))
+  ].sort(compareTreeChildren);
+
+  children.forEach((child) => {
+    if (child.type === "folder") {
+      const { folder } = child;
       els.fileList.append(folderRow(folder, depth));
       if (isExpanded(folder.path)) renderTreeNode(folder, depth + 1);
-    });
-
-  node.files
-    .slice()
-    .sort(compareFilesByDisplayName)
-    .forEach((file) => els.fileList.append(fileRow(file, basename(file.path), file.oldPath ? `renamed from ${file.oldPath}` : "", depth)));
+      return;
+    }
+    const { file } = child;
+    els.fileList.append(fileRow(file, basename(file.path), file.oldPath ? `renamed from ${file.oldPath}` : "", depth));
+  });
 }
 
 function walkTreeFiles(node, ordered) {
-  [...node.folders.values()]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .forEach((folder) => walkTreeFiles(folder, ordered));
-  node.files.slice().sort(compareFilesByDisplayName).forEach((file) => ordered.push(file));
+  const children = [
+    ...[...node.folders.values()].map((folder) => ({ type: "folder", name: folder.name, folder })),
+    ...node.files.map((file) => ({ type: "file", name: basename(file.path), file }))
+  ].sort(compareTreeChildren);
+
+  children.forEach((child) => {
+    if (child.type === "folder") walkTreeFiles(child.folder, ordered);
+    else ordered.push(child.file);
+  });
 }
 
-function compareFilesByDisplayName(a, b) {
-  return basename(a.path).localeCompare(basename(b.path)) || a.path.localeCompare(b.path);
+function compareTreeChildren(a, b) {
+  return a.name.localeCompare(b.name) || a.type.localeCompare(b.type);
+}
+
+function compareFilesByPath(a, b) {
+  return a.path.localeCompare(b.path);
 }
 
 function folderRow(folder, depth) {

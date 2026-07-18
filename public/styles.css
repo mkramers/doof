@@ -262,7 +262,7 @@ body.resizing #resizer {
   min-height: 52px;
   padding: 8px 12px;
   display: grid;
-  grid-template-columns: 28px 286px minmax(140px, 1fr) minmax(110px, auto);
+  grid-template-columns: 28px max-content minmax(140px, 1fr) minmax(110px, auto);
   align-items: center;
   column-gap: 8px;
 }
