@@ -30,9 +30,13 @@ export function positionDiffOverview() {
     return;
   }
   const rect = els.diffPanel.getBoundingClientRect();
+  const contentHeight = els.diffPanel.querySelector(".diff-grid")?.scrollHeight || els.diffPanel.scrollHeight;
+  const overviewHeight = els.diffPanel.scrollHeight > els.diffPanel.clientHeight + 1
+    ? rect.height
+    : Math.min(rect.height, Math.max(28, contentHeight));
   els.diffOverview.classList.remove("hidden");
   els.diffOverview.style.top = `${rect.top}px`;
-  els.diffOverview.style.height = `${rect.height}px`;
+  els.diffOverview.style.height = `${overviewHeight}px`;
   els.diffOverview.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`;
   updateOverviewViewport();
 }
