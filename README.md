@@ -42,7 +42,9 @@ Open `http://localhost:5173`.
 - Optional persisted auto-hide mode collapses unchanged context with per-section `Show more` controls and a `Show all` toolbar action.
 - Right-side diff overview gutter shows change locations relative to the scrollable file.
 - Keyboard navigation:
-  - `ArrowDown` / `ArrowUp` moves through changed files in the visible list/tree.
+  - Toggle arrow-key navigation with the keyboard button in the toolbar.
+  - When arrow-key navigation is on, `ArrowDown` / `ArrowUp` jumps between differences.
+  - When arrow-key navigation is on, `ArrowRight` / `ArrowLeft` moves through changed files in the visible list/tree.
   - `F7` / `Shift+F7` jumps to next/previous difference and wraps across files.
 - Sidebar resizing.
 - Settings are persisted on every change in local `config/settings.json`.

@@ -275,6 +275,7 @@ async function main() {
     showUnchangedContext: true,
     autoHideUnchanged: false,
     showGitMeta: false,
+    keyboardNavMode: false,
     includeLocalChanges: true,
     swapDiffSides: false,
     sidebarWidth: 330

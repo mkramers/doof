@@ -414,10 +414,16 @@ document.addEventListener("keydown", async (event) => {
     return;
   }
 
-  if (event.key === "ArrowDown") {
+  if (state.settings.keyboardNavMode && event.key === "ArrowDown") {
+    event.preventDefault();
+    await navigateDifference(1);
+  } else if (state.settings.keyboardNavMode && event.key === "ArrowUp") {
+    event.preventDefault();
+    await navigateDifference(-1);
+  } else if (state.settings.keyboardNavMode && event.key === "ArrowRight") {
     event.preventDefault();
     await selectAdjacentVisibleFile(1);
-  } else if (event.key === "ArrowUp") {
+  } else if (state.settings.keyboardNavMode && event.key === "ArrowLeft") {
     event.preventDefault();
     await selectAdjacentVisibleFile(-1);
   } else if (event.key === "F7") {
@@ -475,6 +481,11 @@ els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile
 els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
 els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));
 els.nextDiffButton.addEventListener("click", () => navigateDifference(1));
+els.keyboardNavButton.addEventListener("click", async () => {
+  state.settings.keyboardNavMode = !state.settings.keyboardNavMode;
+  applySettings();
+  await patchSettings({ keyboardNavMode: state.settings.keyboardNavMode });
+});
 els.autoHideButton.addEventListener("click", async () => {
   if (!state.settings) return;
   state.settings.autoHideUnchanged = !state.settings.autoHideUnchanged;

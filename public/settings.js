@@ -23,6 +23,11 @@ export function applySettings() {
     ? "Local working-tree changes are excluded"
     : "Local working-tree changes are included";
   els.swapSidesButton.classList.toggle("active", Boolean(state.settings.swapDiffSides));
+  const keyboardNavMode = Boolean(state.settings.keyboardNavMode);
+  els.keyboardNavButton.classList.toggle("active", keyboardNavMode);
+  els.keyboardNavButton.title = keyboardNavMode
+    ? "Arrow-key navigation is on: up/down changes, left/right files"
+    : "Arrow-key navigation is off";
   els.showGitMetaSetting.checked = Boolean(state.settings.showGitMeta);
   const autoHide = Boolean(state.settings.autoHideUnchanged);
   els.autoHideButton.classList.toggle("active", autoHide);

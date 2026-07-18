@@ -20,6 +20,7 @@ export const els = {
   previousDiffButton: document.querySelector("#previousDiffButton"),
   nextDiffButton: document.querySelector("#nextDiffButton"),
   swapSidesButton: document.querySelector("#swapSidesButton"),
+  keyboardNavButton: document.querySelector("#keyboardNavButton"),
   autoHideButton: document.querySelector("#autoHideButton"),
   showAllContextButton: document.querySelector("#showAllContextButton"),
   diffTitle: document.querySelector("#diffTitle"),
