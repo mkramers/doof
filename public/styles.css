@@ -438,14 +438,6 @@ body.resizing #resizer {
   background: #303742;
 }
 
-.root-row {
-  cursor: default;
-}
-
-.root-row:hover {
-  background: transparent;
-}
-
 .folder-name {
   color: #d2d6de;
   font-weight: 600;

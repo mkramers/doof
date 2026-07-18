@@ -37,22 +37,6 @@ export function renderFiles() {
     return;
   }
 
-  const summary = document.createElement("div");
-  summary.className = "folder-row root-row";
-  summary.style.paddingLeft = "8px";
-  const twisty = document.createElement("span");
-  twisty.className = "twisty";
-  twisty.textContent = "⌄";
-  const icon = document.createElement("span");
-  icon.className = "folder-icon";
-  const name = document.createElement("span");
-  name.className = "folder-name";
-  name.textContent = `${state.files.length} files`;
-  const count = document.createElement("span");
-  count.className = "folder-count";
-  summary.append(twisty, icon, name, count);
-  els.fileList.append(summary);
-
   if (state.settings.fileView === "flat") {
     const files = state.files.slice().sort(compareFilesByDisplayName);
     state.visibleFiles = files;
@@ -154,7 +138,7 @@ function compareFilesByDisplayName(a, b) {
 function folderRow(folder, depth) {
   const button = document.createElement("button");
   button.className = "folder-row";
-  button.style.paddingLeft = `${18 + depth * 26}px`;
+  button.style.paddingLeft = `${8 + depth * 26}px`;
   button.addEventListener("click", () => setExpanded(folder.path, !isExpanded(folder.path)));
 
   const twisty = document.createElement("span");
@@ -179,7 +163,7 @@ function fileRow(file, label, detail, depth) {
   button.className = `file-row file-kind-${fileKind(file.path)} ${file.path === state.selectedPath ? "selected" : ""}`;
   button.dataset.path = file.path;
   button.tabIndex = 0;
-  button.style.paddingLeft = `${48 + depth * 26}px`;
+  button.style.paddingLeft = `${28 + depth * 26}px`;
   button.title = file.oldPath ? `${file.oldPath} -> ${file.path}` : file.path;
   button.addEventListener("click", () => callbacks.selectFile(file));
 
