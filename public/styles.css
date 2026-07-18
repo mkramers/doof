@@ -338,6 +338,10 @@ body.resizing #resizer {
   opacity: 0.55;
 }
 
+.diff-toggle[hidden] {
+  display: none;
+}
+
 .diff-count-pill {
   display: inline-flex;
   align-items: center;
