@@ -717,24 +717,23 @@ body.resizing #resizer {
 
 .context-gap-row {
   grid-column: 1 / -1;
-  min-height: 20px;
+  min-height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   color: var(--muted);
-  background: rgba(23, 28, 35, 0.38);
+  background: rgba(23, 28, 35, 0.44);
   border-block: 1px solid rgba(255, 255, 255, 0.022);
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 11px;
-  opacity: 0.46;
-  transition: opacity 120ms ease, background 120ms ease;
+  opacity: 0.62;
+  transition: background 120ms ease;
 }
 
 .context-gap-row:hover,
 .context-gap-row:focus-within {
   background: rgba(23, 28, 35, 0.78);
-  opacity: 1;
 }
 
 .context-gap-label {
@@ -754,13 +753,8 @@ body.resizing #resizer {
   padding: 0 5px;
   font-size: 11px;
   line-height: 18px;
-  opacity: 0.45;
-  transition: opacity 120ms ease, background 120ms ease, color 120ms ease;
-}
-
-.context-gap-row:hover .context-gap-button,
-.context-gap-row:focus-within .context-gap-button {
-  opacity: 1;
+  opacity: 0.86;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .context-gap-button:hover {
