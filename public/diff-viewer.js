@@ -4,6 +4,13 @@ import { state } from "./state.js";
 
 const defaultContextLines = 3;
 const contextExpandStep = 20;
+let callbacks = {
+  clearChangeBlock: async () => {}
+};
+
+export function configureDiffViewer(nextCallbacks) {
+  callbacks = { ...callbacks, ...nextCallbacks };
+}
 
 export function scrollDiffPanelTo(element) {
   const panel = els.diffPanel;
@@ -131,9 +138,39 @@ export function renderDiff(rows, file) {
     }
     grid.append(...cells);
   });
+  state.diffChangeBlocks.forEach((_block, index) => {
+    const button = document.createElement("button");
+    button.className = "hunk-clear-button";
+    button.type = "button";
+    button.textContent = "»";
+    button.title = "Get this change from the diff branch";
+    button.dataset.changeIndex = String(index);
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      callbacks.clearChangeBlock(index);
+    });
+    grid.append(button);
+  });
   els.diffPanel.append(grid);
   renderDiffCount(state.diffChangeBlocks.length, file);
-  requestAnimationFrame(renderDiffOverview);
+  requestAnimationFrame(() => {
+    positionHunkClearButtons();
+    renderDiffOverview();
+  });
+}
+
+function positionHunkClearButtons() {
+  els.diffPanel.querySelectorAll(".hunk-clear-button").forEach((button) => {
+    const index = button.dataset.changeIndex;
+    const cells = [...els.diffPanel.querySelectorAll(`.diff-change[data-change-index="${index}"]`)];
+    if (!cells.length) return;
+    const top = Math.min(...cells.map((cell) => cell.offsetTop));
+    const bottom = Math.max(...cells.map((cell) => cell.offsetTop + cell.offsetHeight));
+    const rightNumberCell = cells.find((cell) => cell.classList.contains("right-no"));
+    button.style.top = `${top + Math.max(0, (bottom - top - button.offsetHeight) / 2)}px`;
+    button.style.left = `${Math.max(0, (rightNumberCell?.offsetLeft || 0) - button.offsetWidth - 4)}px`;
+  });
 }
 
 function displayRow(row) {

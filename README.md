@@ -38,6 +38,7 @@ Open `http://localhost:5173`.
 - Add, delete, modify, copy, and rename statuses are colored in the file panel.
 - Side-by-side diff view for a selected file with paired modified rows and character-level highlights.
 - Optional Git patch metadata can be enabled from Settings.
+- Per-change gutter actions can restore a hunk from the diff branch.
 - Optional persisted auto-hide mode collapses unchanged context with per-section `Show more` controls and a `Show all` toolbar action.
 - Right-side diff overview gutter shows change locations relative to the scrollable file.
 - Keyboard navigation:
@@ -63,6 +64,7 @@ This starts as a local browser app because this machine does not currently have 
 - `GET /api/file-diff?target=branch&path=file`
 - `GET /api/worktrees`
 - `POST /api/get-from-branch`
+- `POST /api/get-hunk-from-branch`
 - `PATCH /api/settings`
 - `POST /api/checkout`
 

@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { els } from "./dom.js";
 import {
   clearDiff,
+  configureDiffViewer,
   positionDiffOverview,
   renderDiff,
   renderDiffNotice,
@@ -45,6 +46,10 @@ configureFileList({
 configurePalette({
   checkoutBranch,
   diffAgainst
+});
+
+configureDiffViewer({
+  clearChangeBlock
 });
 
 function renderRepoBadges() {
@@ -256,6 +261,21 @@ async function getSelectedFilesFromBranch() {
   if (!paths.length) return;
   closeFileContextMenu();
   await api("/api/get-from-branch", { method: "POST", body: JSON.stringify({ paths }) });
+  await refreshAll();
+}
+
+async function clearChangeBlock(changeIndex) {
+  const file = state.files.find((item) => item.path === state.selectedPath);
+  const block = state.diffChangeBlocks[changeIndex];
+  if (!file || !block) return;
+  await api("/api/get-hunk-from-branch", {
+    method: "POST",
+    body: JSON.stringify({
+      path: file.path,
+      oldPath: file.oldPath,
+      rows: state.diffRows.slice(block.firstRowIndex, block.lastRowIndex + 1)
+    })
+  });
   await refreshAll();
 }
 

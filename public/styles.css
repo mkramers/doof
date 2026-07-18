@@ -777,6 +777,27 @@ body.resizing #resizer {
   border-radius: 2px;
 }
 
+.hunk-clear-button {
+  position: absolute;
+  z-index: 4;
+  width: 24px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  color: rgba(185, 217, 255, 0.68);
+  background: rgba(75, 147, 214, 0.16);
+  cursor: pointer;
+  line-height: 20px;
+  padding: 0;
+  opacity: 0.7;
+}
+
+.hunk-clear-button:hover {
+  color: var(--text);
+  background: rgba(75, 147, 214, 0.34);
+  opacity: 1;
+}
+
 .syntax-keyword {
   color: #d99cff;
   font-weight: 650;

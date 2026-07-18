@@ -243,6 +243,15 @@ async function workingTreeLineCount(repoPath, path) {
   }
 }
 
+function splitFileLines(text) {
+  if (!text) return [];
+  return text.endsWith("\n") ? text.slice(0, -1).split("\n") : text.split("\n");
+}
+
+function joinFileLines(lines) {
+  return lines.length ? `${lines.join("\n")}\n` : "";
+}
+
 function safeRepoPath(repoPath, path) {
   const fullPath = normalize(join(repoPath, path));
   const relativePath = relative(repoPath, fullPath);
@@ -252,6 +261,31 @@ function safeRepoPath(repoPath, path) {
     throw error;
   }
   return fullPath;
+}
+
+async function restoreHunkFromRows(repoPath, source, path, rows) {
+  const fullPath = safeRepoPath(repoPath, path);
+  const sourceExists = await gitOrNull(["cat-file", "-e", `${source}:${path}`], repoPath) != null;
+  const worktreeText = await readFile(fullPath, "utf8").catch(() => "");
+  const worktreeLines = splitFileLines(worktreeText);
+  const sourceLines = rows.filter((row) => Number.isInteger(row.leftNumber)).map((row) => row.leftText || "");
+  const rightNumbers = rows.filter((row) => Number.isInteger(row.rightNumber)).map((row) => row.rightNumber);
+  const rightStart = rightNumbers.length ? Math.min(...rightNumbers) - 1 : insertionIndexForDeletedRows(rows);
+  const deleteCount = rightNumbers.length ? Math.max(...rightNumbers) - Math.min(...rightNumbers) + 1 : 0;
+  const nextLines = worktreeLines.slice();
+  nextLines.splice(Math.max(0, rightStart), deleteCount, ...sourceLines);
+  if (!sourceExists && nextLines.length === 0) {
+    const removedFromIndex = await gitOrNull(["rm", "--quiet", "--force", "--", path], repoPath);
+    if (removedFromIndex == null) await rm(fullPath, { force: true, recursive: true });
+    return;
+  }
+  await writeFile(fullPath, joinFileLines(nextLines), "utf8");
+  await git(["add", "--", path], repoPath);
+}
+
+function insertionIndexForDeletedRows(rows) {
+  const firstLeft = rows.find((row) => Number.isInteger(row.leftNumber))?.leftNumber;
+  return Math.max(0, (firstLeft || 1) - 1);
 }
 
 function parseWorktrees(output) {
@@ -433,6 +467,13 @@ async function routeApi(req, res, pathname) {
       restored.push(path);
     }
     return json(res, 200, { source, restored });
+  }
+  if (pathname === "/api/get-hunk-from-branch" && req.method === "POST") {
+    const { path, rows } = await readBody(req);
+    if (!path || !Array.isArray(rows) || !rows.length) return json(res, 422, { error: "path and rows are required" });
+    const source = settings.compareBranch;
+    await restoreHunkFromRows(settings.repoPath, source, path, rows);
+    return json(res, 200, { source, restored: path });
   }
   if (pathname === "/api/diff" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);
