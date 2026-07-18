@@ -24,6 +24,12 @@ async function put(path, text) {
   await writeFile(full, text, "utf8");
 }
 
+async function putBytes(path, bytes) {
+  const full = join(repoDir, path);
+  await mkdir(dirname(full), { recursive: true });
+  await writeFile(full, bytes);
+}
+
 function longPythonModule(mode) {
   const lines = [
     "\"\"\"Large generated module for diff scrolling tests.\"\"\"",
@@ -180,6 +186,15 @@ function legacyModule() {
   return `${lines.join("\n")}\n`;
 }
 
+function oversizedModule(mode) {
+  const lines = ["# Oversized generated fixture.", ""];
+  for (let index = 1; index <= 3200; index += 1) {
+    const value = mode === "feature" && index === 2400 ? "feature-over-limit" : "stable";
+    lines.push(`ITEM_${String(index).padStart(4, "0")} = "${value}"`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
 async function main() {
   await rm(fixtureDir, { recursive: true, force: true });
   await mkdir(repoDir, { recursive: true });
@@ -202,7 +217,9 @@ async function main() {
   await put("src/services/legacy_adapter.py", legacyModule());
   await put("tests/generated/test_matrix.py", testMatrix("main"));
   await put("src/generated/long_workflow.py", longPythonModule("main"));
+  await put("src/generated/oversized_report.py", oversizedModule("main"));
   await put("web/long_scheduler.ts", longTypescriptModule("main"));
+  await putBytes("assets/logo.bin", Buffer.from([0, 1, 2, 3, 255, 0, 20, 40]));
   run(["add", "."]);
   run(["commit", "-m", "Initial fixture"]);
 
@@ -221,7 +238,9 @@ async function main() {
   await put("tests/generated/test_matrix.py", testMatrix("feature"));
   await put("tests/services/test_notifications.py", "def test_notification_service_imports():\n    assert True\n");
   await put("src/generated/long_workflow.py", longPythonModule("feature"));
+  await put("src/generated/oversized_report.py", oversizedModule("feature"));
   await put("web/long_scheduler.ts", longTypescriptModule("feature"));
+  await putBytes("assets/logo.bin", Buffer.from([0, 1, 2, 3, 254, 0, 20, 41]));
   run(["mv", "docs/notes.md", "docs/project-notes.md"]);
   await appendFile(join(repoDir, "docs/project-notes.md"), "\nMoved while adding feature UI notes.\n", "utf8");
   run(["rm", "src/utils/math.py"]);

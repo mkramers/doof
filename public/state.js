@@ -6,7 +6,7 @@ export const state = {
   visibleFiles: [],
   selectedPath: null,
   diffRows: [],
-  diffChangeIndexes: [],
+  diffChangeBlocks: [],
   currentChangeIndex: -1,
   showGitMeta: false,
   selectedBranchIndex: 0,

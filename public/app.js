@@ -4,6 +4,7 @@ import {
   clearDiff,
   positionDiffOverview,
   renderDiff,
+  renderDiffNotice,
   scrollDiffPanelToOverviewPoint,
   setCurrentChange,
   showError,
@@ -124,14 +125,35 @@ async function selectFile(file, options = {}) {
   els.diffPanel.textContent = "Loading...";
   const query = new URLSearchParams({ target: state.settings.compareBranch, path: file.path });
   if (file.oldPath) query.set("oldPath", file.oldPath);
+  if (options.forceFull) query.set("force", "1");
   try {
     const diff = await api(`/api/file-diff?${query}`);
+    if (diff.binary) {
+      renderDiffNotice({
+        title: "Binary file",
+        message: "Binary files are not displayed in the diff viewer."
+      });
+      return;
+    }
+    if (diff.tooLarge) {
+      renderDiffNotice({
+        title: "Large file",
+        message: `${diff.lineCount.toLocaleString()} lines exceeds the ${diff.lineLimit.toLocaleString()} line preview limit.`,
+        actionLabel: "Load full file",
+        onAction: () => selectFile(file, { ...options, forceFull: true })
+      });
+      return;
+    }
     renderDiff(diff.rows);
     if (Number.isInteger(options.changeIndex)) {
       setCurrentChange(options.changeIndex);
     } else {
-      els.diffPanel.scrollTop = 0;
-      updateOverviewViewport();
+      requestAnimationFrame(() => {
+        if (!setCurrentChange(0)) {
+          els.diffPanel.scrollTop = 0;
+          updateOverviewViewport();
+        }
+      });
     }
   } catch (error) {
     showError(error);
@@ -143,8 +165,8 @@ async function moveToFileDifference(fileIndex, changeIndex) {
   if (!files.length) return;
   const normalizedIndex = ((fileIndex % files.length) + files.length) % files.length;
   await selectFile(files[normalizedIndex], { changeIndex });
-  if (state.diffChangeIndexes.length && state.currentChangeIndex < 0) {
-    setCurrentChange(changeIndex < 0 ? state.diffChangeIndexes.length - 1 : 0);
+  if (state.diffChangeBlocks.length && state.currentChangeIndex < 0) {
+    setCurrentChange(changeIndex < 0 ? state.diffChangeBlocks.length - 1 : 0);
   }
 }
 
@@ -157,13 +179,13 @@ async function navigateDifference(direction) {
   }
 
   const fileIndex = files.findIndex((file) => file.path === state.selectedPath);
-  if (!state.diffChangeIndexes.length) {
+  if (!state.diffChangeBlocks.length) {
     await moveToFileDifference(fileIndex + direction, direction > 0 ? 0 : -1);
     return;
   }
 
   const nextChangeIndex = state.currentChangeIndex + direction;
-  if (nextChangeIndex >= 0 && nextChangeIndex < state.diffChangeIndexes.length) {
+  if (nextChangeIndex >= 0 && nextChangeIndex < state.diffChangeBlocks.length) {
     setCurrentChange(nextChangeIndex);
     return;
   }

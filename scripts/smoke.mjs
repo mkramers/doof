@@ -19,4 +19,22 @@ const first = diff.files[0];
 const fileDiff = await get(`/api/file-diff?target=${encodeURIComponent(repo.settings.compareBranch)}&path=${encodeURIComponent(first.path)}`);
 if (!Array.isArray(fileDiff.rows)) throw new Error("missing diff rows");
 
+const serviceDiff = await get(`/api/file-diff?target=${encodeURIComponent(repo.settings.compareBranch)}&path=${encodeURIComponent("src/services/billing/service.py")}`);
+const firstContext = serviceDiff.rows.find((row) => row.type === "context");
+if (firstContext?.leftNumber !== 1 || firstContext?.rightNumber !== 1) {
+  throw new Error("service diff should include full-file context from line 1");
+}
+
+const binaryDiff = await get(`/api/file-diff?target=${encodeURIComponent(repo.settings.compareBranch)}&path=${encodeURIComponent("assets/logo.bin")}`);
+if (!binaryDiff.binary) throw new Error("binary diff should not render rows");
+
+const largeDiff = await get(`/api/file-diff?target=${encodeURIComponent(repo.settings.compareBranch)}&path=${encodeURIComponent("src/generated/oversized_report.py")}`);
+if (!largeDiff.tooLarge) throw new Error("oversized diff should require explicit load");
+
+const forcedLargeDiff = await get(`/api/file-diff?target=${encodeURIComponent(repo.settings.compareBranch)}&path=${encodeURIComponent("src/generated/oversized_report.py")}&force=1`);
+const forcedFirstContext = forcedLargeDiff.rows.find((row) => row.type === "context");
+if (forcedFirstContext?.leftNumber !== 1 || forcedFirstContext?.rightNumber !== 1) {
+  throw new Error("forced oversized diff should include full-file context from line 1");
+}
+
 console.log(`OK ${repo.currentBranch} vs ${repo.settings.compareBranch}: ${diff.files.length} files`);

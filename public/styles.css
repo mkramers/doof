@@ -551,7 +551,7 @@ body.resizing #resizer {
   left: 3px;
   width: 10px;
   min-width: 0;
-  height: 7px;
+  min-height: 7px;
   padding: 0;
   border: 0;
   border-radius: 3px;
@@ -562,7 +562,6 @@ body.resizing #resizer {
 .overview-marker:hover {
   width: 14px;
   left: 1px;
-  height: 9px;
   z-index: 2;
 }
 
@@ -663,6 +662,20 @@ body.resizing #resizer {
   place-items: center;
   color: var(--muted);
   font-family: inherit;
+}
+
+.diff-notice {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  max-width: 420px;
+  color: var(--muted);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.diff-notice strong {
+  color: var(--text);
+  font-size: 15px;
 }
 
 .palette {

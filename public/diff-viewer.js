@@ -14,7 +14,7 @@ export function scrollDiffPanelTo(element) {
 }
 
 export function positionDiffOverview() {
-  if (!state.selectedPath || !state.diffChangeIndexes.length) {
+  if (!state.selectedPath || !state.diffChangeBlocks.length) {
     els.diffOverview.classList.add("hidden");
     return;
   }
@@ -43,38 +43,39 @@ export function scrollDiffPanelToOverviewPoint(clientY) {
 
 export function renderDiffOverview() {
   els.diffOverview.querySelectorAll(".overview-marker").forEach((marker) => marker.remove());
-  if (!state.selectedPath || !state.diffChangeIndexes.length) {
+  if (!state.selectedPath || !state.diffChangeBlocks.length) {
     positionDiffOverview();
     return;
   }
   const grid = els.diffPanel.querySelector(".diff-grid");
   const totalHeight = Math.max(1, grid?.scrollHeight || els.diffPanel.scrollHeight);
-  const markers = new Map();
-  els.diffPanel.querySelectorAll(".diff-change.left, .diff-change.right").forEach((cell) => {
-    const changeIndex = cell.dataset.changeIndex;
-    if (markers.has(changeIndex)) return;
+  state.diffChangeBlocks.forEach((block, index) => {
+    const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${index}"]`)];
+    if (!cells.length) return;
+    const top = Math.min(...cells.map((cell) => cell.offsetTop));
+    const bottom = Math.max(...cells.map((cell) => cell.offsetTop + cell.offsetHeight));
     const marker = document.createElement("button");
-    marker.className = `overview-marker overview-${cell.dataset.changeType}`;
+    marker.className = `overview-marker overview-${block.type}`;
     marker.type = "button";
-    marker.style.top = `${Math.max(0, Math.min(99, (cell.offsetTop / totalHeight) * 100))}%`;
-    marker.title = `Jump to change ${Number(changeIndex) + 1}`;
-    marker.addEventListener("click", () => setCurrentChange(Number(changeIndex)));
-    markers.set(changeIndex, marker);
+    marker.style.top = `${Math.max(0, Math.min(99, (top / totalHeight) * 100))}%`;
+    marker.style.height = `${Math.max(7, ((bottom - top) / totalHeight) * els.diffOverview.clientHeight)}px`;
+    marker.title = `Jump to change ${index + 1}`;
+    marker.addEventListener("click", () => setCurrentChange(index));
+    els.diffOverview.append(marker);
   });
-  els.diffOverview.append(...markers.values());
   positionDiffOverview();
 }
 
 export function renderDiff(rows) {
   state.diffRows = rows;
-  state.diffChangeIndexes = [];
+  state.diffChangeBlocks = [];
   els.diffPanel.replaceChildren();
-  els.diffCount.textContent = `${rows.filter((row) => ["add", "delete", "modify"].includes(row.type)).length} changes`;
   els.gitMetaButton.textContent = state.showGitMeta ? "Hide Git info" : "Git info";
   els.gitMetaButton.classList.toggle("active", state.showGitMeta);
 
   const grid = document.createElement("div");
   grid.className = "diff-grid";
+  let activeBlock = null;
   rows.forEach((row, rowIndex) => {
     if (row.type === "meta" || row.type === "hunk") {
       if (!state.showGitMeta) return;
@@ -85,8 +86,23 @@ export function renderDiff(rows) {
       return;
     }
     const rowType = row.type;
-    const changeIndex = ["add", "delete", "modify"].includes(row.type) ? state.diffChangeIndexes.length : -1;
-    if (changeIndex >= 0) state.diffChangeIndexes.push(rowIndex);
+    const changed = ["add", "delete", "modify"].includes(row.type);
+    let changeIndex = -1;
+    if (changed) {
+      if (!activeBlock || activeBlock.lastRowIndex !== rowIndex - 1 || activeBlock.type !== row.type) {
+        activeBlock = {
+          type: row.type,
+          firstRowIndex: rowIndex,
+          lastRowIndex: rowIndex
+        };
+        state.diffChangeBlocks.push(activeBlock);
+      } else {
+        activeBlock.lastRowIndex = rowIndex;
+      }
+      changeIndex = state.diffChangeBlocks.length - 1;
+    } else {
+      activeBlock = null;
+    }
     const cells = [
       cell("line-no left-no", row.leftNumber, rowType),
       codeCell("cell left", markedText(row.leftText, row.rightText, "left", rowType), rowType),
@@ -103,13 +119,41 @@ export function renderDiff(rows) {
     grid.append(...cells);
   });
   els.diffPanel.append(grid);
+  els.diffCount.textContent = `${state.diffChangeBlocks.length} changes`;
   requestAnimationFrame(renderDiffOverview);
+}
+
+export function renderDiffNotice({ title, message, actionLabel, onAction }) {
+  state.diffRows = [];
+  state.diffChangeBlocks = [];
+  state.currentChangeIndex = -1;
+  els.diffCount.textContent = "0 changes";
+  els.diffPanel.replaceChildren();
+  els.diffPanel.className = "diff-panel empty";
+  els.diffOverview.classList.add("hidden");
+
+  const notice = document.createElement("div");
+  notice.className = "diff-notice";
+  const heading = document.createElement("strong");
+  heading.textContent = title;
+  const body = document.createElement("span");
+  body.textContent = message;
+  notice.append(heading, body);
+  if (actionLabel && onAction) {
+    const button = document.createElement("button");
+    button.className = "ghost-button";
+    button.type = "button";
+    button.textContent = actionLabel;
+    button.addEventListener("click", onAction);
+    notice.append(button);
+  }
+  els.diffPanel.append(notice);
 }
 
 export function clearDiff(renderRepoBadges) {
   state.selectedPath = null;
   state.diffRows = [];
-  state.diffChangeIndexes = [];
+  state.diffChangeBlocks = [];
   state.currentChangeIndex = -1;
   els.diffTitle.textContent = "Select a file";
   els.diffSubtitle.textContent = "Choose a changed file from the left panel.";
@@ -126,9 +170,9 @@ export function clearDiff(renderRepoBadges) {
 }
 
 export function setCurrentChange(changeIndex) {
-  if (!state.diffChangeIndexes.length) return false;
-  const normalizedIndex = changeIndex < 0 ? state.diffChangeIndexes.length - 1 : changeIndex;
-  state.currentChangeIndex = Math.max(0, Math.min(state.diffChangeIndexes.length - 1, normalizedIndex));
+  if (!state.diffChangeBlocks.length) return false;
+  const normalizedIndex = changeIndex < 0 ? state.diffChangeBlocks.length - 1 : changeIndex;
+  state.currentChangeIndex = Math.max(0, Math.min(state.diffChangeBlocks.length - 1, normalizedIndex));
   els.diffPanel.querySelectorAll(".current-change").forEach((cell) => {
     cell.classList.remove("current-change");
   });

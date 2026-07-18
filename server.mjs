@@ -12,6 +12,7 @@ const settingsPath = join(configDir, "settings.json");
 const defaultRepoPath = join(rootDir, "test-fixtures", "repo-feature-ui");
 const port = Number(process.env.PORT || 5173);
 const host = process.env.HOST || "127.0.0.1";
+const fullDiffLineLimit = 2500;
 
 const defaultSettings = {
   repoPath: defaultRepoPath,
@@ -69,6 +70,14 @@ function git(args, cwd) {
   });
 }
 
+async function gitOrNull(args, cwd) {
+  try {
+    return await git(args, cwd);
+  } catch {
+    return null;
+  }
+}
+
 function json(res, status, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
@@ -114,6 +123,17 @@ function parseNumstat(output) {
     });
   }
   return stats;
+}
+
+function countLines(text) {
+  if (!text) return 0;
+  return text.endsWith("\n") ? text.split("\n").length - 1 : text.split("\n").length;
+}
+
+async function blobLineCount(repoPath, revision, path) {
+  if (!path) return 0;
+  const output = await gitOrNull(["show", `${revision}:${path}`], repoPath);
+  return countLines(output);
 }
 
 function parseWorktrees(output) {
@@ -289,10 +309,33 @@ async function routeApi(req, res, pathname) {
     const target = url.searchParams.get("target") || settings.compareBranch;
     const filePath = url.searchParams.get("path");
     const oldPath = url.searchParams.get("oldPath");
+    const force = url.searchParams.get("force") === "1";
     if (!filePath) return json(res, 422, { error: "path is required" });
     const pathspec = oldPath ? [oldPath, filePath] : [filePath];
-    const output = await git(["diff", "--find-renames", "--unified=80", `${target}..HEAD`, "--", ...pathspec], settings.repoPath);
-    return json(res, 200, { target, path: filePath, oldPath, rows: parseUnifiedDiff(output), raw: output });
+    const numstat = await git(["diff", "--numstat", "-M", `${target}..HEAD`, "--", ...pathspec], settings.repoPath);
+    const stats = parseNumstat(numstat).get(filePath);
+    if (stats && stats.added == null && stats.deleted == null) {
+      return json(res, 200, { target, path: filePath, oldPath, binary: true, rows: [] });
+    }
+    const [leftLines, rightLines] = await Promise.all([
+      blobLineCount(settings.repoPath, target, oldPath || filePath),
+      blobLineCount(settings.repoPath, "HEAD", filePath)
+    ]);
+    const lineCount = Math.max(leftLines, rightLines);
+    if (!force && lineCount > fullDiffLineLimit) {
+      return json(res, 200, {
+        target,
+        path: filePath,
+        oldPath,
+        tooLarge: true,
+        lineCount,
+        lineLimit: fullDiffLineLimit,
+        rows: []
+      });
+    }
+    const contextLines = Math.max(lineCount, fullDiffLineLimit);
+    const output = await git(["diff", "--find-renames", `--unified=${contextLines}`, `${target}..HEAD`, "--", ...pathspec], settings.repoPath);
+    return json(res, 200, { target, path: filePath, oldPath, lineCount, rows: parseUnifiedDiff(output), raw: output });
   }
   return false;
 }
