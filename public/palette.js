@@ -29,10 +29,6 @@ export function closePalette() {
 export function renderPalette() {
   const entries = paletteEntries();
   state.selectedBranchIndex = Math.min(state.selectedBranchIndex, Math.max(entries.length - 1, 0));
-  if (entries[state.selectedBranchIndex]?.disabled) {
-    const enabledIndex = entries.findIndex((entry) => !entry.disabled);
-    state.selectedBranchIndex = Math.max(0, enabledIndex);
-  }
   els.paletteMeta.textContent = state.paletteMode === "current"
     ? "Type a command or branch. Checkout is selected first for branches."
     : "Type a command or branch. Diff is selected first for branches.";
@@ -84,12 +80,13 @@ export function paletteEntries() {
 export function paletteBranches() {
   const details = state.repo.branchDetails || state.repo.branches.map((name) => ({ name, updatedAt: "", isCurrent: name === state.repo.currentBranch }));
   return details
+    .filter((branch) => !branch.isCurrent)
     .map((branch) => ({
       ...branch,
       type: "branch",
       label: branch.name,
       icon: branch.isCurrent ? "●" : "○",
-      disabled: branch.isCurrent,
+      disabled: false,
       score: fuzzyScore(branch.name, state.paletteQuery)
     }))
     .filter((item) => item.score > 0)
