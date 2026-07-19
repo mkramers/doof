@@ -673,6 +673,40 @@ body.resizing #resizer {
   display: inline-flex;
   gap: 5px;
   align-items: center;
+  min-width: 58px;
+  justify-content: end;
+}
+
+.change-bars {
+  width: 44px;
+  height: 6px;
+  display: inline-flex;
+  justify-content: end;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.change-bars.empty {
+  opacity: 0.38;
+}
+
+.change-bars-fill {
+  height: 100%;
+  display: flex;
+  justify-content: end;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.change-bar-add {
+  height: 100%;
+  background: var(--add);
+}
+
+.change-bar-delete {
+  height: 100%;
+  background: var(--delete);
 }
 
 .local-change-tag {
@@ -1231,11 +1265,14 @@ body.resizing #resizer {
 
 .palette-box {
   width: min(680px, calc(100vw - 32px));
+  max-height: min(680px, calc(100vh - 80px));
   background: #232832;
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 20px 60px var(--shadow);
   overflow: hidden;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
 #paletteInput {
@@ -1255,6 +1292,11 @@ body.resizing #resizer {
   border-top: 1px solid var(--line);
 }
 
+.palette-list {
+  min-height: 0;
+  overflow: auto;
+}
+
 .palette-item {
   width: 100%;
   border: 0;
@@ -1271,6 +1313,23 @@ body.resizing #resizer {
 
 .branch-palette-item {
   grid-template-columns: 24px 1fr auto;
+}
+
+.command-palette-item {
+  grid-template-columns: 24px 1fr auto;
+}
+
+.command-palette-icon {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(111, 182, 255, 0.36);
+  border-radius: 5px;
+  color: var(--accent);
+  background: rgba(111, 182, 255, 0.1);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 750;
 }
 
 .branch-palette-icon {

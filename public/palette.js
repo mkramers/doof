@@ -3,7 +3,8 @@ import { state } from "./state.js";
 
 let callbacks = {
   checkoutBranch: async () => {},
-  diffAgainst: async () => {}
+  diffAgainst: async () => {},
+  commands: {}
 };
 
 export function configurePalette(nextCallbacks) {
@@ -26,37 +27,39 @@ export function closePalette() {
 }
 
 export function renderPalette() {
-  const branches = paletteBranches();
-  state.selectedBranchIndex = Math.min(state.selectedBranchIndex, Math.max(branches.length - 1, 0));
-  if (branches[state.selectedBranchIndex]?.isCurrent) {
-    const enabledIndex = branches.findIndex((branch) => !branch.isCurrent);
+  const entries = paletteEntries();
+  state.selectedBranchIndex = Math.min(state.selectedBranchIndex, Math.max(entries.length - 1, 0));
+  if (entries[state.selectedBranchIndex]?.disabled) {
+    const enabledIndex = entries.findIndex((entry) => !entry.disabled);
     state.selectedBranchIndex = Math.max(0, enabledIndex);
   }
   els.paletteMeta.textContent = state.paletteMode === "current"
-    ? "Choose a branch, then Diff or Checkout. Checkout is selected first."
-    : "Choose a branch, then Diff or Checkout. Diff is selected first.";
+    ? "Type a command or branch. Checkout is selected first for branches."
+    : "Type a command or branch. Diff is selected first for branches.";
   els.paletteList.replaceChildren();
-  branches.forEach((item, index) => {
+  entries.forEach((item, index) => {
     const row = document.createElement("button");
     const selectedRow = index === state.selectedBranchIndex;
-    row.disabled = item.isCurrent;
-    row.className = `palette-item branch-palette-item ${selectedRow && !item.isCurrent ? "active" : ""} ${item.isCurrent ? "disabled-palette-item current-palette-item" : ""}`;
+    row.disabled = item.disabled;
+    row.className = `palette-item ${item.type === "branch" ? "branch-palette-item" : "command-palette-item"} ${selectedRow && !item.disabled ? "active" : ""} ${item.disabled ? "disabled-palette-item" : ""} ${item.isCurrent ? "current-palette-item" : ""}`;
     row.addEventListener("click", () => {
-      if (item.isCurrent) return;
+      if (item.disabled) return;
       state.selectedBranchIndex = index;
       renderPalette();
     });
     row.addEventListener("dblclick", () => {
-      if (!item.isCurrent) runPaletteBranchAction(item.name);
+      if (!item.disabled) runPaletteEntryAction(item);
     });
     const icon = document.createElement("span");
-    icon.className = "branch-palette-icon";
-    icon.textContent = item.isCurrent ? "●" : "○";
+    icon.className = item.type === "branch" ? "branch-palette-icon" : "command-palette-icon";
+    icon.textContent = item.icon;
     const name = document.createElement("span");
-    name.textContent = item.name;
+    name.textContent = item.label;
     const meta = document.createElement("span");
     meta.className = "branch-palette-meta";
-    if (item.isCurrent) {
+    if (item.type === "command") {
+      meta.textContent = item.meta || "";
+    } else if (item.isCurrent) {
       meta.textContent = "current branch";
     } else if (selectedRow) {
       meta.replaceChildren(
@@ -71,10 +74,24 @@ export function renderPalette() {
   });
 }
 
+export function paletteEntries() {
+  return [
+    ...paletteBranches(),
+    ...paletteCommands()
+  ];
+}
+
 export function paletteBranches() {
   const details = state.repo.branchDetails || state.repo.branches.map((name) => ({ name, updatedAt: "", isCurrent: name === state.repo.currentBranch }));
   return details
-    .map((branch) => ({ ...branch, score: fuzzyScore(branch.name, state.paletteQuery) }))
+    .map((branch) => ({
+      ...branch,
+      type: "branch",
+      label: branch.name,
+      icon: branch.isCurrent ? "●" : "○",
+      disabled: branch.isCurrent,
+      score: fuzzyScore(branch.name, state.paletteQuery)
+    }))
     .filter((item) => item.score > 0)
     .sort((a, b) => {
       if (a.isCurrent !== b.isCurrent) return a.isCurrent ? 1 : -1;
@@ -83,11 +100,62 @@ export function paletteBranches() {
     .slice(0, 12);
 }
 
+function paletteCommands() {
+  return commandDefinitions()
+    .map((command, index) => ({
+      ...command,
+      type: "command",
+      icon: "⌘",
+      score: fuzzyScore(`${command.label} ${command.keywords || ""} ${command.meta || ""}`, state.paletteQuery),
+      order: index
+    }))
+    .filter((command) => command.score > 0 && !command.hidden)
+    .sort((a, b) => b.score - a.score || a.order - b.order)
+    .slice(0, 14);
+}
+
+function commandDefinitions() {
+  const settings = state.settings || {};
+  return [
+    { id: "refresh", label: "Refresh diff", meta: "Toolbar", keywords: "reload update", run: callbacks.commands.refresh },
+    { id: "openSettings", label: "Open settings", meta: "Cmd+,", keywords: "preferences config", run: callbacks.commands.openSettings },
+    { id: "openRepoMenu", label: "Choose repository", meta: "Repo", keywords: "switch repo worktree", run: callbacks.commands.openRepoMenu },
+    { id: "chooseCurrentBranch", label: "Choose current branch", meta: "CURRENT", keywords: "checkout branch", run: callbacks.commands.chooseCurrentBranch },
+    { id: "chooseDiffBranch", label: "Choose diff branch", meta: "DIFF", keywords: "compare branch", run: callbacks.commands.chooseDiffBranch },
+    { id: "toggleLocalChanges", label: settings.includeLocalChanges === false ? "Include local changes" : "Exclude local changes", meta: "Local", keywords: "working tree toggle", run: callbacks.commands.toggleLocalChanges },
+    { id: "toggleSwapSides", label: settings.swapDiffSides ? "Unswap diff direction" : "Swap diff direction", meta: "Toolbar", keywords: "invert left right", run: callbacks.commands.toggleSwapSides },
+    { id: "expandAllFolders", label: "Expand all folders", meta: "File tree", keywords: "tree open", run: callbacks.commands.expandAllFolders },
+    { id: "collapseAllFolders", label: "Collapse all folders", meta: "File tree", keywords: "tree close", run: callbacks.commands.collapseAllFolders },
+    { id: "treeView", label: "Show tree view", meta: "File list", keywords: "folders nested", run: callbacks.commands.treeView },
+    { id: "flatView", label: "Show flat list", meta: "File list", keywords: "files compact", run: callbacks.commands.flatView },
+    { id: "previousDifference", label: "Previous difference", meta: "↑", keywords: "diff change navigation", run: callbacks.commands.previousDifference },
+    { id: "nextDifference", label: "Next difference", meta: "↓", keywords: "diff change navigation", run: callbacks.commands.nextDifference },
+    { id: "previousFile", label: "Previous file", meta: "←", keywords: "file navigation", run: callbacks.commands.previousFile },
+    { id: "nextFile", label: "Next file", meta: "→", keywords: "file navigation", run: callbacks.commands.nextFile },
+    { id: "copyRelativePath", label: "Copy relative file path", meta: "Cmd+C", keywords: "clipboard selected path", hidden: !state.selectedPath, run: callbacks.commands.copyRelativePath },
+    { id: "copyAbsolutePath", label: "Copy absolute file path", meta: "Shift+Cmd+C", keywords: "clipboard selected path full", hidden: !state.selectedPath, run: callbacks.commands.copyAbsolutePath },
+    { id: "toggleAutoHide", label: settings.autoHideUnchanged ? "Disable auto-hide unchanged lines" : "Enable auto-hide unchanged lines", meta: "Diff", keywords: "context collapse", run: callbacks.commands.toggleAutoHide },
+    { id: "ignoreWhitespace", label: settings.ignoreWhitespace ? "Stop ignoring whitespace" : "Ignore whitespace / formatting", meta: "Diff", keywords: "spaces format", run: callbacks.commands.ignoreWhitespace },
+    { id: "ignoreLineEndings", label: settings.ignoreLineEndings ? "Stop ignoring line endings" : "Ignore line endings", meta: "Diff", keywords: "crlf lf", run: callbacks.commands.ignoreLineEndings },
+    { id: "ignoreBlankLines", label: settings.ignoreBlankLines ? "Stop ignoring blank lines" : "Ignore blank lines", meta: "Diff", keywords: "empty lines", run: callbacks.commands.ignoreBlankLines }
+  ];
+}
+
 export async function runPaletteBranchAction(branch, action = state.selectedPaletteAction) {
   if (action === "checkout") {
     await callbacks.checkoutBranch(branch);
   } else {
     await callbacks.diffAgainst(branch);
+  }
+}
+
+export async function runPaletteEntryAction(entry) {
+  if (!entry || entry.disabled) return;
+  if (entry.type === "command") {
+    closePalette();
+    await entry.run?.();
+  } else {
+    await runPaletteBranchAction(entry.name);
   }
 }
 

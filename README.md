@@ -20,13 +20,14 @@ Open `http://localhost:5173`.
 
 ## Current Features
 
-- `Cmd+K` / `Ctrl+K` opens a fuzzy branch prompt.
+- `Cmd+K` / `Ctrl+K` opens a fuzzy command and branch prompt.
 - The left panel shows two branch rows: `CURRENT:` and `DIFF:`.
 - The left panel also has a `REPO:` row for switching between configured repositories.
 - Clicking `CURRENT:` opens the branch palette in checkout mode.
 - Clicking `DIFF:` or pressing `Cmd+K` / `Ctrl+K` opens the branch palette in diff mode.
 - The current branch is disabled in the palette.
 - Selecting a branch shows an inline action pill; `Enter` runs it.
+- Toolbar actions are also available as searchable palette commands.
 - `Cmd+,` / `Ctrl+,` opens the settings dialog.
 - Changed files can be shown as a tree or flat list.
 - Local working-tree changes are included by default, marked in the file list, and can be toggled off.

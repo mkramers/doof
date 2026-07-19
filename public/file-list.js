@@ -1,6 +1,6 @@
 import { els } from "./dom.js";
 import { createIcon } from "./icons.js";
-import { appendChangeCounts, basename, dirname, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
+import { basename, dirname, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
 import { state } from "./state.js";
 
 let callbacks = {
@@ -208,7 +208,7 @@ function fileRow(file, label, detail, depth) {
   path.textContent = detail;
   const stats = document.createElement("span");
   stats.className = "file-stats";
-  appendChangeCounts(stats, file, { swapped: state.settings?.swapDiffSides });
+  stats.append(changeBars(file));
   if (file.localChange) {
     const local = document.createElement("span");
     local.className = `local-change-tag ${file.localOnly ? "local-only-tag" : ""}`;
@@ -219,6 +219,35 @@ function fileRow(file, label, detail, depth) {
 
   button.append(status, name, path, stats);
   return button;
+}
+
+function changeBars(file) {
+  const added = Number(file.added || 0);
+  const deleted = Number(file.deleted || 0);
+  const swapped = Boolean(state.settings?.swapDiffSides);
+  const displayAdded = swapped ? deleted : added;
+  const displayDeleted = swapped ? added : deleted;
+  const total = displayAdded + displayDeleted;
+  const maxTotal = Math.max(1, ...state.files.map((item) => Number(item.added || 0) + Number(item.deleted || 0)));
+  const scale = total > 0 ? Math.max(0.12, Math.min(1, total / maxTotal)) : 0;
+  const addedPct = total > 0 ? (displayAdded / total) * 100 : 0;
+  const deletedPct = total > 0 ? (displayDeleted / total) * 100 : 0;
+  const track = document.createElement("span");
+  track.className = `change-bars ${total === 0 ? "empty" : ""}`;
+  track.title = `${displayAdded} added, ${displayDeleted} deleted`;
+  track.setAttribute("aria-label", track.title);
+  const fill = document.createElement("span");
+  fill.className = "change-bars-fill";
+  fill.style.width = `${scale * 100}%`;
+  const add = document.createElement("span");
+  add.className = "change-bar-add";
+  add.style.width = `${addedPct}%`;
+  const del = document.createElement("span");
+  del.className = "change-bar-delete";
+  del.style.width = `${deletedPct}%`;
+  fill.append(add, del);
+  track.append(fill);
+  return track;
 }
 
 async function setExpanded(path, expanded) {

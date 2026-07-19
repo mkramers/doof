@@ -28,9 +28,9 @@ import {
   closePalette,
   configurePalette,
   openPalette,
-  paletteBranches,
+  paletteEntries,
   renderPalette,
-  runPaletteBranchAction
+  runPaletteEntryAction
 } from "./palette.js";
 import { applySettings, patchSettings } from "./settings.js";
 import { state } from "./state.js";
@@ -46,7 +46,30 @@ configureFileList({
 
 configurePalette({
   checkoutBranch,
-  diffAgainst
+  diffAgainst,
+  commands: {
+    refresh: refreshQuietly,
+    openSettings: openSettingsDialog,
+    openRepoMenu: () => els.repoMenu.classList.remove("hidden"),
+    chooseCurrentBranch: () => openPalette("current"),
+    chooseDiffBranch: () => openPalette("diff"),
+    toggleLocalChanges,
+    toggleSwapSides,
+    expandAllFolders,
+    collapseAllFolders,
+    previousDifference: () => navigateDifference(-1),
+    nextDifference: () => navigateDifference(1),
+    previousFile: () => selectAdjacentVisibleFile(-1),
+    nextFile: () => selectAdjacentVisibleFile(1),
+    copyRelativePath: () => copySelectedPath(false),
+    copyAbsolutePath: () => copySelectedPath(true),
+    toggleAutoHide,
+    ignoreWhitespace: () => toggleIgnoreOption("ignoreWhitespace"),
+    ignoreLineEndings: () => toggleIgnoreOption("ignoreLineEndings"),
+    ignoreBlankLines: () => toggleIgnoreOption("ignoreBlankLines"),
+    treeView: () => setFileViewMode("tree"),
+    flatView: () => setFileViewMode("flat")
+  }
 });
 
 configureDiffViewer({
@@ -123,6 +146,71 @@ async function copySelectedPath(absolute) {
   if (!text) return;
   await copyText(text);
   showToast(`${absolute ? "Absolute" : "Relative"} path copied: ${text}`);
+}
+
+function quietRefreshOptions() {
+  return {
+    quiet: true,
+    selectOptions: {
+      quiet: true,
+      preserveScrollTop: els.diffPanel.scrollTop,
+      preserveChange: true
+    }
+  };
+}
+
+async function refreshQuietly() {
+  await refreshAll(quietRefreshOptions());
+}
+
+async function toggleLocalChanges() {
+  state.settings.includeLocalChanges = state.settings.includeLocalChanges === false;
+  applySettings();
+  await patchSettings({ includeLocalChanges: state.settings.includeLocalChanges });
+  await refreshAll();
+}
+
+async function toggleSwapSides() {
+  state.settings.swapDiffSides = !state.settings.swapDiffSides;
+  applySettings();
+  const selectedFile = state.files.find((file) => file.path === state.selectedPath);
+  renderFiles();
+  if (selectedFile) {
+    const displayStatus = visualStatus(selectedFile.status, state.settings.swapDiffSides);
+    els.diffStatusIcon.textContent = statusGlyph(displayStatus);
+    els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
+    els.diffStatusIcon.title = statusLabel(displayStatus);
+  }
+  renderDiff(state.diffRows, selectedFile);
+  await patchSettings({ swapDiffSides: state.settings.swapDiffSides });
+}
+
+async function toggleAutoHide() {
+  if (!state.settings) return;
+  state.settings.autoHideUnchanged = !state.settings.autoHideUnchanged;
+  state.expandedContextBlocks = {};
+  applySettings();
+  if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
+  await patchSettings({ autoHideUnchanged: state.settings.autoHideUnchanged });
+}
+
+async function toggleIgnoreOption(key) {
+  state.settings[key] = !state.settings[key];
+  applySettings();
+  await patchSettings({ [key]: state.settings[key] });
+  await refreshAll();
+}
+
+async function setFileViewMode(fileView) {
+  if (state.settings.fileView === fileView) return;
+  state.settings.fileView = fileView;
+  if (fileView === "tree") state.settings.expandedPaths = allFolderPaths();
+  applySettings();
+  renderFiles();
+  await patchSettings({
+    fileView,
+    expandedPaths: state.settings.expandedPaths
+  });
 }
 
 function syncAutoRefresh() {
@@ -537,12 +625,12 @@ document.addEventListener("keydown", async (event) => {
     openPalette();
   }
   if (!els.palette.classList.contains("hidden")) {
-    const branches = paletteBranches();
-    const selected = branches[state.selectedBranchIndex];
+    const entries = paletteEntries();
+    const selected = entries[state.selectedBranchIndex];
     if (event.key === "Escape") closePalette();
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      state.selectedBranchIndex = Math.min(state.selectedBranchIndex + 1, branches.length - 1);
+      state.selectedBranchIndex = Math.min(state.selectedBranchIndex + 1, entries.length - 1);
       renderPalette();
     }
     if (event.key === "ArrowUp") {
@@ -551,14 +639,15 @@ document.addEventListener("keydown", async (event) => {
       renderPalette();
     }
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      state.selectedPaletteAction = state.selectedPaletteAction === "diff" ? "checkout" : "diff";
-      renderPalette();
+      if (selected?.type === "branch") {
+        event.preventDefault();
+        state.selectedPaletteAction = state.selectedPaletteAction === "diff" ? "checkout" : "diff";
+        renderPalette();
+      }
     }
     if (event.key === "Enter" && selected) {
       event.preventDefault();
-      if (selected.isCurrent) return;
-      await runPaletteBranchAction(selected.name);
+      await runPaletteEntryAction(selected);
     }
     return;
   }
@@ -605,37 +694,12 @@ els.repoMenu.addEventListener("click", (event) => {
   if (event.target === els.repoMenu) els.repoMenu.classList.add("hidden");
 });
 
-els.refreshButton.addEventListener("click", () => refreshAll({
-  quiet: true,
-  selectOptions: {
-    quiet: true,
-    preserveScrollTop: els.diffPanel.scrollTop,
-    preserveChange: true
-  }
-}));
+els.refreshButton.addEventListener("click", refreshQuietly);
 els.settingsButton.addEventListener("click", openSettingsDialog);
 els.expandAllButton.addEventListener("click", expandAllFolders);
 els.collapseAllButton.addEventListener("click", collapseAllFolders);
-els.localChangesButton.addEventListener("click", async () => {
-  state.settings.includeLocalChanges = state.settings.includeLocalChanges === false;
-  applySettings();
-  await patchSettings({ includeLocalChanges: state.settings.includeLocalChanges });
-  await refreshAll();
-});
-els.swapSidesButton.addEventListener("click", async () => {
-  state.settings.swapDiffSides = !state.settings.swapDiffSides;
-  applySettings();
-  const selectedFile = state.files.find((file) => file.path === state.selectedPath);
-  renderFiles();
-  if (selectedFile) {
-    const displayStatus = visualStatus(selectedFile.status, state.settings.swapDiffSides);
-    els.diffStatusIcon.textContent = statusGlyph(displayStatus);
-    els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
-    els.diffStatusIcon.title = statusLabel(displayStatus);
-  }
-  renderDiff(state.diffRows, selectedFile);
-  await patchSettings({ swapDiffSides: state.settings.swapDiffSides });
-});
+els.localChangesButton.addEventListener("click", toggleLocalChanges);
+els.swapSidesButton.addEventListener("click", toggleSwapSides);
 els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile(-1));
 els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
 els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));
@@ -657,14 +721,7 @@ els.copyAbsolutePathButton.addEventListener("click", async () => {
   await copySelectedPath(true);
   closeCopyPathMenu();
 });
-els.autoHideButton.addEventListener("click", async () => {
-  if (!state.settings) return;
-  state.settings.autoHideUnchanged = !state.settings.autoHideUnchanged;
-  state.expandedContextBlocks = {};
-  applySettings();
-  if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
-  await patchSettings({ autoHideUnchanged: state.settings.autoHideUnchanged });
-});
+els.autoHideButton.addEventListener("click", toggleAutoHide);
 els.ignoreOptionsButton.addEventListener("click", (event) => {
   event.stopPropagation();
   const wasHidden = els.ignoreOptionsMenu.classList.contains("hidden");
