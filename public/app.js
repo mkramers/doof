@@ -611,7 +611,7 @@ document.addEventListener("keydown", async (event) => {
     openSettingsDialog();
     return;
   }
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c" && !textEntry && state.selectedPath) {
+  if ((event.metaKey || event.ctrlKey) && event.key === "." && !textEntry && state.selectedPath) {
     event.preventDefault();
     try {
       await copySelectedPath(event.shiftKey);

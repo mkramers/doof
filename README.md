@@ -48,8 +48,8 @@ Open `http://localhost:5173`.
 - Keyboard navigation:
   - `ArrowDown` / `ArrowUp` jumps between differences and wraps across files.
   - `ArrowRight` / `ArrowLeft` moves through changed files in the visible list/tree.
-  - `Cmd+C` copies the selected file path relative to the repo root.
-  - `Cmd+Shift+C` copies the selected file's absolute path.
+  - `Cmd+.` copies the selected file path relative to the repo root.
+  - `Cmd+Shift+.` copies the selected file's absolute path.
 - Sidebar resizing.
 - Settings are persisted on every change in local `config/settings.json`.
 - Synthetic Git fixture with branches, worktrees, added/deleted/modified files, and a rename-like move lives under `test-fixtures/`.
