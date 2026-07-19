@@ -1,4 +1,5 @@
 import { els } from "./dom.js";
+import { createIcon } from "./icons.js";
 import { appendChangeCounts, basename, dirname, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
 import { state } from "./state.js";
 
@@ -60,7 +61,7 @@ export function focusSelectedFile() {
 
 export function revealFileInTree(path) {
   if (state.settings.fileView !== "tree") return false;
-  const expanded = new Set(state.settings.expandedPaths);
+  const expanded = new Set(state.settings.expandedPaths || []);
   let changed = false;
   for (const parentPath of parentFolderPaths(path)) {
     if (!expanded.has(parentPath)) {
@@ -163,8 +164,7 @@ function folderRow(folder, depth) {
   const twisty = document.createElement("span");
   twisty.className = "twisty folder-toggle-target";
   twisty.textContent = isExpanded(folder.path) ? "⌄" : "›";
-  const icon = document.createElement("span");
-  icon.className = "folder-icon folder-toggle-target";
+  const icon = createIcon(isExpanded(folder.path) ? "folderOpen" : "folder", "folder-icon folder-toggle-target");
   const name = document.createElement("span");
   name.className = "folder-name";
   name.textContent = folder.name;
@@ -230,7 +230,7 @@ async function setExpanded(path, expanded) {
 }
 
 function isExpanded(path) {
-  return state.settings.expandedPaths.includes(path);
+  return (state.settings.expandedPaths || []).includes(path);
 }
 
 export function allFolderPaths() {

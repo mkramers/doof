@@ -24,12 +24,16 @@ const defaultSettings = {
   compareBranch: "main",
   fileView: "tree",
   selectedPath: null,
-  expandedPaths: [],
+  expandedPaths: null,
   showUnchangedContext: true,
   autoHideUnchanged: false,
+  autoRefresh: false,
   showGitMeta: false,
   theme: "darcula",
   includeLocalChanges: true,
+  ignoreWhitespace: false,
+  ignoreLineEndings: false,
+  ignoreBlankLines: false,
   swapDiffSides: false,
   sidebarWidth: 330
 };
@@ -60,6 +64,22 @@ function repoChoices(settings) {
   return Array.isArray(settings.repoChoices) && settings.repoChoices.length
     ? settings.repoChoices
     : defaultSettings.repoChoices;
+}
+
+function compareBranchForRepo(info, previousCompareBranch) {
+  if (info.branches.includes(previousCompareBranch) && previousCompareBranch !== info.currentBranch) {
+    return previousCompareBranch;
+  }
+  const preferred = ["main", "master"].find((branch) => info.branches.includes(branch) && branch !== info.currentBranch);
+  return preferred || info.branches.find((branch) => branch !== info.currentBranch) || info.currentBranch;
+}
+
+function diffIgnoreArgs(settings) {
+  return [
+    settings.ignoreWhitespace ? "--ignore-all-space" : null,
+    settings.ignoreLineEndings ? "--ignore-cr-at-eol" : null,
+    settings.ignoreBlankLines ? "--ignore-blank-lines" : null
+  ].filter(Boolean);
 }
 
 function git(args, cwd) {
@@ -411,7 +431,16 @@ async function routeApi(req, res, pathname) {
   }
   if (pathname === "/api/settings" && req.method === "PATCH") {
     const patch = await readBody(req);
-    const next = { ...settings, ...patch };
+    let next = { ...settings, ...patch };
+    if (patch.repoPath && patch.repoPath !== settings.repoPath) {
+      const info = await repoInfo(patch.repoPath);
+      next = {
+        ...next,
+        compareBranch: compareBranchForRepo(info, settings.compareBranch),
+        selectedPath: null,
+        expandedPaths: null
+      };
+    }
     await saveSettings(next);
     return json(res, 200, next);
   }
@@ -443,7 +472,7 @@ async function routeApi(req, res, pathname) {
         ...settings,
         repoPath: existing.path,
         selectedPath: null,
-        expandedPaths: []
+        expandedPaths: null
       };
       await saveSettings(nextSettings);
       return json(res, 200, { ...(await repoInfo(existing.path)), settings: nextSettings, switchedWorktree: true });
@@ -480,12 +509,13 @@ async function routeApi(req, res, pathname) {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const target = url.searchParams.get("target") || settings.compareBranch;
     const includeLocalChanges = settings.includeLocalChanges !== false;
+    const ignoreArgs = diffIgnoreArgs(settings);
     const [branchNameStatus, branchNumstat, localStatus, fullNameStatus, fullNumstat] = await Promise.all([
-      git(["diff", "--name-status", "-M", `${target}..HEAD`], settings.repoPath),
-      git(["diff", "--numstat", "-M", `${target}..HEAD`], settings.repoPath),
+      git(["diff", "--name-status", "-M", ...ignoreArgs, `${target}..HEAD`], settings.repoPath),
+      git(["diff", "--numstat", "-M", ...ignoreArgs, `${target}..HEAD`], settings.repoPath),
       includeLocalChanges ? git(["status", "--porcelain=v1", "--untracked-files=all", "-z"], settings.repoPath) : Promise.resolve(""),
-      includeLocalChanges ? git(["diff", "--name-status", "-M", target], settings.repoPath) : Promise.resolve(""),
-      includeLocalChanges ? git(["diff", "--numstat", "-M", target], settings.repoPath) : Promise.resolve("")
+      includeLocalChanges ? git(["diff", "--name-status", "-M", ...ignoreArgs, target], settings.repoPath) : Promise.resolve(""),
+      includeLocalChanges ? git(["diff", "--numstat", "-M", ...ignoreArgs, target], settings.repoPath) : Promise.resolve("")
     ]);
     const files = mergeDiffFiles({
       branchNameStatus,
@@ -512,6 +542,7 @@ async function routeApi(req, res, pathname) {
     if (!filePath) return json(res, 422, { error: "path is required" });
     const pathspec = oldPath ? [oldPath, filePath] : [filePath];
     const diffBase = includeLocalChanges ? target : `${target}..HEAD`;
+    const ignoreArgs = diffIgnoreArgs(settings);
     const localFiles = includeLocalChanges
       ? parsePorcelainStatus(await git(["status", "--porcelain=v1", "--untracked-files=all", "-z", "--", filePath], settings.repoPath))
       : [];
@@ -526,7 +557,7 @@ async function routeApi(req, res, pathname) {
       }
       return json(res, 200, { target, path: filePath, lineCount, rows: addedRowsFromText(text), raw: text });
     }
-    const numstat = await git(["diff", "--numstat", "-M", diffBase, "--", ...pathspec], settings.repoPath);
+    const numstat = await git(["diff", "--numstat", "-M", ...ignoreArgs, diffBase, "--", ...pathspec], settings.repoPath);
     const stats = parseNumstat(numstat).get(filePath);
     if (stats && stats.added == null && stats.deleted == null) {
       return json(res, 200, { target, path: filePath, oldPath, binary: true, rows: [] });
@@ -548,7 +579,7 @@ async function routeApi(req, res, pathname) {
       });
     }
     const contextLines = Math.max(lineCount, fullDiffLineLimit);
-    const output = await git(["diff", "--find-renames", `--unified=${contextLines}`, diffBase, "--", ...pathspec], settings.repoPath);
+    const output = await git(["diff", "--find-renames", ...ignoreArgs, `--unified=${contextLines}`, diffBase, "--", ...pathspec], settings.repoPath);
     return json(res, 200, { target, path: filePath, oldPath, lineCount, rows: parseUnifiedDiff(output), raw: output });
   }
   return false;

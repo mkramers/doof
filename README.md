@@ -39,12 +39,16 @@ Open `http://localhost:5173`.
 - Side-by-side diff view for a selected file with paired modified rows and character-level highlights.
 - Optional Git patch metadata can be enabled from Settings.
 - Settings includes 10 persisted dark themes inspired by popular IDE/editor palettes.
+- Toolbar ignore options can hide whitespace/formatting, line-ending, and blank-line-only changes.
 - Per-change gutter actions can restore a hunk from the diff branch.
-- Optional persisted auto-hide mode collapses unchanged context with per-section `Show more` controls and a `Show all` toolbar action.
+- Optional persisted auto-hide mode collapses unchanged context with subtle per-section expansion controls.
+- Optional auto-refresh updates the current diff quietly while preserving selection and scroll when possible.
 - Right-side diff overview gutter shows change locations relative to the scrollable file.
 - Keyboard navigation:
   - `ArrowDown` / `ArrowUp` jumps between differences and wraps across files.
   - `ArrowRight` / `ArrowLeft` moves through changed files in the visible list/tree.
+  - `Cmd+C` copies the selected file path relative to the repo root.
+  - `Cmd+Shift+C` copies the selected file's absolute path.
 - Sidebar resizing.
 - Settings are persisted on every change in local `config/settings.json`.
 - Synthetic Git fixture with branches, worktrees, added/deleted/modified files, and a rename-like move lives under `test-fixtures/`.

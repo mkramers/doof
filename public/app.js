@@ -22,6 +22,7 @@ import {
   revealFileInTree,
   selectAdjacentVisibleFile
 } from "./file-list.js";
+import { mountIcon } from "./icons.js";
 import { appendChangeCounts, basename, statusGlyph, statusLabel, visualStatus } from "./path-utils.js";
 import {
   closePalette,
@@ -52,6 +53,103 @@ configureDiffViewer({
   clearChangeBlock
 });
 
+let autoRefreshTimer = null;
+let autoRefreshInFlight = false;
+let toastTimer = null;
+
+function mountToolbarIcons() {
+  mountIcon(els.expandAllButton, "expandAll");
+  mountIcon(els.collapseAllButton, "collapseAll");
+  mountIcon(els.copyPathButton, "copy");
+  mountIcon(els.autoHideButton, "autoHide");
+}
+
+function fileListSignature(files) {
+  return files.map((file) => [
+    file.path,
+    file.oldPath || "",
+    file.status,
+    file.added,
+    file.deleted,
+    file.localChange ? 1 : 0,
+    file.localOnly ? 1 : 0,
+    file.localStatus || ""
+  ].join("\0")).join("\n");
+}
+
+function diffRowsSignature(rows) {
+  return rows.map((row) => [
+    row.type,
+    row.leftNumber,
+    row.rightNumber,
+    row.leftText,
+    row.rightText
+  ].join("\0")).join("\n");
+}
+
+function selectedAbsolutePath() {
+  if (!state.selectedPath || !state.repo?.root) return "";
+  return `${state.repo.root.replace(/\/$/, "")}/${state.selectedPath}`;
+}
+
+function showToast(message) {
+  if (toastTimer) clearTimeout(toastTimer);
+  els.toast.textContent = message;
+  els.toast.classList.remove("hidden");
+  toastTimer = setTimeout(() => {
+    els.toast.classList.add("hidden");
+  }, 1800);
+}
+
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const input = document.createElement("textarea");
+  input.value = text;
+  input.setAttribute("readonly", "");
+  input.style.position = "fixed";
+  input.style.opacity = "0";
+  document.body.append(input);
+  input.select();
+  document.execCommand("copy");
+  input.remove();
+}
+
+async function copySelectedPath(absolute) {
+  if (!state.selectedPath) return;
+  const text = absolute ? selectedAbsolutePath() : state.selectedPath;
+  if (!text) return;
+  await copyText(text);
+  showToast(`${absolute ? "Absolute" : "Relative"} path copied: ${text}`);
+}
+
+function syncAutoRefresh() {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+  }
+  if (!state.settings?.autoRefresh) return;
+  autoRefreshTimer = setInterval(async () => {
+    if (autoRefreshInFlight) return;
+    autoRefreshInFlight = true;
+    try {
+      await refreshAll({
+        quiet: true,
+        skipWorktrees: true,
+        selectOptions: {
+          quiet: true,
+          preserveScrollTop: els.diffPanel.scrollTop,
+          preserveChange: true
+        }
+      });
+    } finally {
+      autoRefreshInFlight = false;
+    }
+  }, 4000);
+}
+
 function renderRepoBadges() {
   const base = state.settings?.compareBranch || "base";
   const current = state.repo?.currentBranch || "current";
@@ -65,23 +163,27 @@ function renderRepoBadges() {
   els.diffBranchRow.title = `Diff branch: ${base}`;
   els.getFromBranchButton.textContent = `Get From ${base}`;
   els.getFromBranchButton.title = `Restore selected files from ${base} into the working tree`;
+  els.copyPathButton.disabled = !state.selectedPath;
 }
 
-async function refreshAll() {
+async function refreshAll(options = {}) {
   try {
     const repo = await api("/api/repo");
     state.repo = repo;
     state.settings = {
-      expandedPaths: [],
+      expandedPaths: null,
       ...repo.settings
     };
     state.selectedPath = state.settings.selectedPath || null;
     state.selectedFilePaths = state.selectedPath ? [state.selectedPath] : [];
     applySettings();
     renderRepoBadges();
-    await refreshWorktrees();
-    renderRepoBadges();
-    await refreshDiff();
+    if (!options.skipWorktrees) {
+      await refreshWorktrees();
+      renderRepoBadges();
+    }
+    syncAutoRefresh();
+    await refreshDiff(options);
   } catch (error) {
     showError(error);
   }
@@ -100,11 +202,20 @@ async function refreshWorktrees() {
 async function refreshDiff(options = {}) {
   try {
     const diff = await api(`/api/diff?target=${encodeURIComponent(state.settings.compareBranch)}`);
+    const nextFilesSignature = fileListSignature(diff.files);
+    const filesChanged = nextFilesSignature !== state.filesSignature;
     state.files = diff.files;
-    renderFiles();
+    state.filesSignature = nextFilesSignature;
+    if (state.settings.fileView === "tree" && !Array.isArray(state.settings.expandedPaths)) {
+      state.settings.expandedPaths = allFolderPaths();
+    }
+    if (filesChanged || !options.quiet) renderFiles();
     const selected = state.files.find((file) => file.path === state.selectedPath);
     if (selected) {
-      await selectFile(selected, options.selectOptions || {});
+      await selectFile(selected, {
+        ...(options.selectOptions || {}),
+        skipFileListRender: !filesChanged && options.quiet
+      });
     } else {
       state.selectedFilePaths = [];
       clearDiff(renderRepoBadges);
@@ -119,6 +230,7 @@ async function refreshDiff(options = {}) {
 }
 
 async function selectFile(file, options = {}) {
+  const previousPath = state.selectedPath;
   state.selectedPath = file.path;
   if (!options.keepSelection) state.selectedFilePaths = [file.path];
   const expandedChanged = revealFileInTree(file.path);
@@ -130,10 +242,12 @@ async function selectFile(file, options = {}) {
       expandedPaths: state.settings.expandedPaths
     }).catch(showError);
   }
-  state.currentChangeIndex = -1;
-  state.expandedContextBlocks = {};
-  renderFiles();
-  focusSelectedFile();
+  if (!options.preserveChange) state.currentChangeIndex = -1;
+  if (!options.quiet) state.expandedContextBlocks = {};
+  if (!options.skipFileListRender) {
+    renderFiles();
+    focusSelectedFile();
+  }
   els.diffTitle.textContent = basename(file.path);
   els.diffSubtitle.textContent = file.path;
   const displayStatus = visualStatus(file.status, state.settings?.swapDiffSides);
@@ -152,6 +266,7 @@ async function selectFile(file, options = {}) {
   try {
     const diff = await api(`/api/file-diff?${query}`);
     if (diff.binary) {
+      state.diffSignature = "";
       renderDiffNotice({
         title: "Binary file",
         message: "Binary files are not displayed in the diff viewer.",
@@ -160,6 +275,7 @@ async function selectFile(file, options = {}) {
       return;
     }
     if (diff.tooLarge) {
+      state.diffSignature = "";
       renderDiffNotice({
         title: "Large file",
         message: `${diff.lineCount.toLocaleString()} lines exceeds the ${diff.lineLimit.toLocaleString()} line preview limit.`,
@@ -172,6 +288,12 @@ async function selectFile(file, options = {}) {
       });
       return;
     }
+    const nextDiffSignature = diffRowsSignature(diff.rows);
+    if (options.quiet && previousPath === file.path && nextDiffSignature === state.diffSignature) {
+      updateOverviewViewport();
+      return;
+    }
+    state.diffSignature = nextDiffSignature;
     renderDiff(diff.rows, file);
     if (Number.isInteger(options.changeIndex)) {
       requestAnimationFrame(() => setCurrentChange(options.changeIndex));
@@ -230,6 +352,28 @@ function openFileContextMenu(file, event) {
 
 function closeFileContextMenu() {
   els.fileContextMenu.classList.add("hidden");
+}
+
+function closeIgnoreOptionsMenu() {
+  els.ignoreOptionsMenu.classList.add("hidden");
+}
+
+function closeCopyPathMenu() {
+  els.copyPathMenu.classList.add("hidden");
+}
+
+function positionMenuUnderButton(menu, button, width) {
+  const rect = button.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(window.innerWidth - width - 8, rect.left))}px`;
+  menu.style.top = `${rect.bottom + 6}px`;
+}
+
+function positionIgnoreOptionsMenu() {
+  positionMenuUnderButton(els.ignoreOptionsMenu, els.ignoreOptionsButton, 246);
+}
+
+function positionCopyPathMenu() {
+  positionMenuUnderButton(els.copyPathMenu, els.copyPathButton, 260);
 }
 
 function openSettingsDialog() {
@@ -351,7 +495,7 @@ function renderRepoMenu() {
 async function switchRepo(repoPath) {
   els.repoMenu.classList.add("hidden");
   state.selectedPath = null;
-  await patchSettings({ repoPath, selectedPath: null, expandedPaths: [] });
+  await patchSettings({ repoPath, selectedPath: null, expandedPaths: null });
   await refreshAll();
 }
 
@@ -377,6 +521,15 @@ document.addEventListener("keydown", async (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key === ",") {
     event.preventDefault();
     openSettingsDialog();
+    return;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "c" && !textEntry && state.selectedPath) {
+    event.preventDefault();
+    try {
+      await copySelectedPath(event.shiftKey);
+    } catch (error) {
+      showError(error);
+    }
     return;
   }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -428,6 +581,8 @@ document.addEventListener("keydown", async (event) => {
     await selectAdjacentVisibleFile(-1);
   } else if (event.key === "Escape") {
     closeFileContextMenu();
+    closeIgnoreOptionsMenu();
+    closeCopyPathMenu();
     closeSettingsDialog();
   }
 });
@@ -450,7 +605,14 @@ els.repoMenu.addEventListener("click", (event) => {
   if (event.target === els.repoMenu) els.repoMenu.classList.add("hidden");
 });
 
-els.refreshButton.addEventListener("click", refreshAll);
+els.refreshButton.addEventListener("click", () => refreshAll({
+  quiet: true,
+  selectOptions: {
+    quiet: true,
+    preserveScrollTop: els.diffPanel.scrollTop,
+    preserveChange: true
+  }
+}));
 els.settingsButton.addEventListener("click", openSettingsDialog);
 els.expandAllButton.addEventListener("click", expandAllFolders);
 els.collapseAllButton.addEventListener("click", collapseAllFolders);
@@ -478,6 +640,23 @@ els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile
 els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
 els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));
 els.nextDiffButton.addEventListener("click", () => navigateDifference(1));
+els.copyPathButton.addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (!state.selectedPath) return;
+  const wasHidden = els.copyPathMenu.classList.contains("hidden");
+  closeFileContextMenu();
+  closeIgnoreOptionsMenu();
+  els.copyPathMenu.classList.toggle("hidden", !wasHidden);
+  if (wasHidden) positionCopyPathMenu();
+});
+els.copyRelativePathButton.addEventListener("click", async () => {
+  await copySelectedPath(false);
+  closeCopyPathMenu();
+});
+els.copyAbsolutePathButton.addEventListener("click", async () => {
+  await copySelectedPath(true);
+  closeCopyPathMenu();
+});
 els.autoHideButton.addEventListener("click", async () => {
   if (!state.settings) return;
   state.settings.autoHideUnchanged = !state.settings.autoHideUnchanged;
@@ -486,10 +665,13 @@ els.autoHideButton.addEventListener("click", async () => {
   if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
   await patchSettings({ autoHideUnchanged: state.settings.autoHideUnchanged });
 });
-els.showAllContextButton.addEventListener("click", () => {
-  if (!state.selectedPath) return;
-  state.expandedContextBlocks = { all: true };
-  renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
+els.ignoreOptionsButton.addEventListener("click", (event) => {
+  event.stopPropagation();
+  const wasHidden = els.ignoreOptionsMenu.classList.contains("hidden");
+  closeFileContextMenu();
+  closeCopyPathMenu();
+  els.ignoreOptionsMenu.classList.toggle("hidden", !wasHidden);
+  if (wasHidden) positionIgnoreOptionsMenu();
 });
 els.diffPanel.addEventListener("scroll", updateOverviewViewport);
 window.addEventListener("resize", positionDiffOverview);
@@ -518,6 +700,20 @@ document.addEventListener("click", (event) => {
   if (!els.fileContextMenu.classList.contains("hidden") && !els.fileContextMenu.contains(event.target)) {
     closeFileContextMenu();
   }
+  if (
+    !els.ignoreOptionsMenu.classList.contains("hidden") &&
+    !els.ignoreOptionsMenu.contains(event.target) &&
+    !els.ignoreOptionsButton.contains(event.target)
+  ) {
+    closeIgnoreOptionsMenu();
+  }
+  if (
+    !els.copyPathMenu.classList.contains("hidden") &&
+    !els.copyPathMenu.contains(event.target) &&
+    !els.copyPathButton.contains(event.target)
+  ) {
+    closeCopyPathMenu();
+  }
 });
 els.settingsDialog.addEventListener("click", (event) => {
   if (event.target === els.settingsDialog) closeSettingsDialog();
@@ -528,10 +724,28 @@ els.showGitMetaSetting.addEventListener("change", async () => {
   if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
   await patchSettings({ showGitMeta: state.settings.showGitMeta });
 });
+els.autoRefreshSetting.addEventListener("change", async () => {
+  state.settings.autoRefresh = els.autoRefreshSetting.checked;
+  applySettings();
+  syncAutoRefresh();
+  await patchSettings({ autoRefresh: state.settings.autoRefresh });
+});
 els.themeSetting.addEventListener("change", async () => {
   state.settings.theme = els.themeSetting.value;
   applySettings();
   await patchSettings({ theme: state.settings.theme });
+});
+[
+  [els.ignoreWhitespaceSetting, "ignoreWhitespace"],
+  [els.ignoreLineEndingsSetting, "ignoreLineEndings"],
+  [els.ignoreBlankLinesSetting, "ignoreBlankLines"]
+].forEach(([input, key]) => {
+  input.addEventListener("change", async () => {
+    state.settings[key] = input.checked;
+    applySettings();
+    await patchSettings({ [key]: input.checked });
+    await refreshAll();
+  });
 });
 
 document.querySelectorAll("input[name=fileView]").forEach((input) => {
@@ -572,4 +786,5 @@ els.resizer.addEventListener("pointerup", async (event) => {
   await patchSettings({ sidebarWidth: state.settings.sidebarWidth });
 });
 
+mountToolbarIcons();
 refreshAll();

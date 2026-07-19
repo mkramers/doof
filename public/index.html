@@ -35,8 +35,8 @@
                 <span>Flat</span>
               </label>
             </div>
-            <button id="expandAllButton" class="icon-button tree-action" title="Expand all folders" aria-label="Expand all folders">⇲</button>
-            <button id="collapseAllButton" class="icon-button tree-action" title="Collapse all folders" aria-label="Collapse all folders">⇱</button>
+            <button id="expandAllButton" class="icon-button tree-action" title="Expand all folders" aria-label="Expand all folders"></button>
+            <button id="collapseAllButton" class="icon-button tree-action" title="Collapse all folders" aria-label="Collapse all folders"></button>
             <button id="swapSidesButton" class="icon-button tree-action diff-toggle" type="button" title="Swap visual diff direction" aria-label="Swap visual diff direction">⇄</button>
             <button id="localChangesButton" class="icon-button local-toggle" title="Include local working-tree changes" aria-label="Include local working-tree changes">Local</button>
           </div>
@@ -52,8 +52,9 @@
             <button id="nextDiffButton" class="toolbar-icon-button" type="button" title="Next difference" aria-label="Next difference">↓</button>
             <button id="previousFileButton" class="toolbar-icon-button" type="button" title="Previous file in the list" aria-label="Previous file in the list">←</button>
             <button id="nextFileButton" class="toolbar-icon-button" type="button" title="Next file in the list" aria-label="Next file in the list">→</button>
-            <button id="autoHideButton" class="toolbar-icon-button diff-toggle" type="button" title="Toggle unchanged context auto-hide" aria-label="Toggle unchanged context auto-hide">≋</button>
-            <button id="showAllContextButton" class="diff-pill diff-toggle" type="button" title="Show all unchanged lines in this file">Show all</button>
+            <button id="copyPathButton" class="toolbar-icon-button" type="button" title="Copy selected file path" aria-label="Copy selected file path">⧉</button>
+            <button id="autoHideButton" class="toolbar-icon-button diff-toggle" type="button" title="Toggle unchanged context auto-hide" aria-label="Toggle unchanged context auto-hide"></button>
+            <button id="ignoreOptionsButton" class="diff-pill diff-toggle" type="button" title="Ignore whitespace, line ending, and blank-line changes">Ignore</button>
           </div>
           <div class="diff-heading">
             <div id="diffTitle" class="diff-title">Select a file</div>
@@ -91,6 +92,46 @@
     <div id="fileContextMenu" class="context-menu hidden" role="menu">
       <button id="getFromBranchButton" class="context-menu-item" type="button">Get From Branch</button>
     </div>
+    <div id="copyPathMenu" class="copy-menu hidden" role="menu">
+      <button id="copyRelativePathButton" class="copy-menu-item" type="button">
+        <span>
+          <strong>Copy relative path</strong>
+          <small>From repository root</small>
+        </span>
+        <kbd>⌘C</kbd>
+      </button>
+      <button id="copyAbsolutePathButton" class="copy-menu-item" type="button">
+        <span>
+          <strong>Copy absolute path</strong>
+          <small>Full worktree path</small>
+        </span>
+        <kbd>⇧⌘C</kbd>
+      </button>
+    </div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <div id="ignoreOptionsMenu" class="ignore-menu hidden" role="menu">
+      <label class="ignore-menu-item">
+        <input id="ignoreWhitespaceSetting" type="checkbox">
+        <span>
+          <strong>Whitespace / formatting</strong>
+          <small>Ignore spacing-only changes.</small>
+        </span>
+      </label>
+      <label class="ignore-menu-item">
+        <input id="ignoreLineEndingsSetting" type="checkbox">
+        <span>
+          <strong>Line endings</strong>
+          <small>Ignore CRLF/LF differences.</small>
+        </span>
+      </label>
+      <label class="ignore-menu-item">
+        <input id="ignoreBlankLinesSetting" type="checkbox">
+        <span>
+          <strong>Blank lines</strong>
+          <small>Ignore all-blank-line changes.</small>
+        </span>
+      </label>
+    </div>
     <div id="settingsDialog" class="settings-dialog hidden" aria-modal="true" role="dialog" aria-labelledby="settingsTitle">
       <div class="settings-box">
         <header class="settings-header">
@@ -126,6 +167,13 @@
                   <option value="solarized-dark">Solarized Dark</option>
                   <option value="monokai-pro">Monokai Pro</option>
                 </select>
+              </label>
+              <label class="settings-check-row">
+                <input id="autoRefreshSetting" type="checkbox">
+                <span>
+                  <strong>Auto-refresh diffs</strong>
+                  <small>Refresh the current repository every few seconds while preserving the selected file and scroll position when nothing changed.</small>
+                </span>
               </label>
               <label class="settings-check-row">
                 <input id="showGitMetaSetting" type="checkbox">

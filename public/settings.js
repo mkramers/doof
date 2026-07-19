@@ -25,9 +25,18 @@ export function applySettings() {
     : "Local working-tree changes are included";
   els.swapSidesButton.classList.toggle("active", Boolean(state.settings.swapDiffSides));
   els.themeSetting.value = state.settings.theme || "darcula";
+  els.autoRefreshSetting.checked = Boolean(state.settings.autoRefresh);
   els.showGitMetaSetting.checked = Boolean(state.settings.showGitMeta);
   const autoHide = Boolean(state.settings.autoHideUnchanged);
   els.autoHideButton.classList.toggle("active", autoHide);
-  els.showAllContextButton.hidden = !autoHide;
-  els.showAllContextButton.disabled = !autoHide;
+  const ignoreCount = [
+    state.settings.ignoreWhitespace,
+    state.settings.ignoreLineEndings,
+    state.settings.ignoreBlankLines
+  ].filter(Boolean).length;
+  els.ignoreOptionsButton.classList.toggle("active", ignoreCount > 0);
+  els.ignoreOptionsButton.textContent = ignoreCount ? `Ignore ${ignoreCount}` : "Ignore";
+  els.ignoreWhitespaceSetting.checked = Boolean(state.settings.ignoreWhitespace);
+  els.ignoreLineEndingsSetting.checked = Boolean(state.settings.ignoreLineEndings);
+  els.ignoreBlankLinesSetting.checked = Boolean(state.settings.ignoreBlankLines);
 }

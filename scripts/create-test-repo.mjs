@@ -271,12 +271,16 @@ async function main() {
     compareBranch: "main",
     fileView: "tree",
     selectedPath: null,
-    expandedPaths: [],
+    expandedPaths: null,
     showUnchangedContext: true,
     autoHideUnchanged: false,
+    autoRefresh: false,
     showGitMeta: false,
     theme: "darcula",
     includeLocalChanges: true,
+    ignoreWhitespace: false,
+    ignoreLineEndings: false,
+    ignoreBlankLines: false,
     swapDiffSides: false,
     sidebarWidth: 330
   }, null, 2) + "\n", "utf8");
