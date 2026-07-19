@@ -32,6 +32,16 @@ export function renderPalette() {
   els.paletteMeta.textContent = state.paletteMode === "current"
     ? "Type a command or branch. Checkout is selected first for branches."
     : "Type a command or branch. Diff is selected first for branches.";
+  els.paletteCurrent.replaceChildren();
+  const currentIcon = document.createElement("span");
+  currentIcon.className = "palette-current-icon";
+  currentIcon.textContent = "●";
+  const currentLabel = document.createElement("span");
+  currentLabel.className = "palette-current-label";
+  currentLabel.textContent = "Current branch";
+  const currentName = document.createElement("strong");
+  currentName.textContent = state.repo?.currentBranch || "unknown";
+  els.paletteCurrent.append(currentIcon, currentLabel, currentName);
   els.paletteList.replaceChildren();
   entries.forEach((item, index) => {
     const row = document.createElement("button");

@@ -40,6 +40,7 @@ export const els = {
   resizer: document.querySelector("#resizer"),
   palette: document.querySelector("#palette"),
   paletteInput: document.querySelector("#paletteInput"),
+  paletteCurrent: document.querySelector("#paletteCurrent"),
   paletteMeta: document.querySelector("#paletteMeta"),
   paletteList: document.querySelector("#paletteList"),
   fileContextMenu: document.querySelector("#fileContextMenu"),

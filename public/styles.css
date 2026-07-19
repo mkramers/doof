@@ -1272,7 +1272,7 @@ body.resizing #resizer {
   box-shadow: 0 20px 60px var(--shadow);
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
 }
 
 #paletteInput {
@@ -1290,6 +1290,41 @@ body.resizing #resizer {
   color: var(--muted);
   font-size: 12px;
   border-top: 1px solid var(--line);
+}
+
+.palette-current {
+  min-height: 38px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 24px auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: rgba(179, 140, 255, 0.08);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.palette-current-icon {
+  color: #b38cff;
+  text-align: center;
+  font-size: 13px;
+}
+
+.palette-current-label {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.palette-current strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: 13px;
 }
 
 .palette-list {
