@@ -416,6 +416,7 @@ function commonSuffixLength(left, right, prefixLength) {
 
 function markedText(text, otherText, side, type) {
   if (type !== "modify" || !text || !otherText) return escapeHtml(text);
+  if (side !== "right") return escapeHtml(text);
   const prefix = commonPrefixLength(text, otherText);
   const suffix = commonSuffixLength(text, otherText, prefix);
   const changedEnd = text.length - suffix;
