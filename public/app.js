@@ -38,6 +38,7 @@ import { createUrlHistoryController, selectUrlState } from "./url-state.js";
 
 configureFileList({
   patchSettings,
+  navigationChanged: syncUrlState,
   selectFile,
   toggleFileSelection,
   rangeSelectFile,
@@ -83,6 +84,7 @@ let autoRefreshInFlight = false;
 let toastTimer = null;
 let applyingUrlState = false;
 let urlRestoreGeneration = 0;
+let urlStateReady = false;
 
 const urlHistory = createUrlHistoryController({
   windowObject: window,
@@ -97,6 +99,12 @@ async function initializeApplication() {
     urlHistory.replace(selectUrlState(state));
   }
   urlHistory.start();
+  urlStateReady = true;
+}
+
+function syncUrlState(method = "replace") {
+  if (!urlStateReady || applyingUrlState) return;
+  urlHistory[method](selectUrlState(state));
 }
 
 async function restoreUrlState(snapshot) {
@@ -215,6 +223,7 @@ function quietRefreshOptions() {
 
 async function refreshQuietly() {
   await refreshAll(quietRefreshOptions());
+  syncUrlState("replace");
 }
 
 async function toggleLocalChanges() {
@@ -223,6 +232,7 @@ async function toggleLocalChanges() {
   applySettings();
   await patchSettings({ includeLocalChanges });
   await refreshAll();
+  syncUrlState("replace");
 }
 
 async function toggleSwapSides() {
@@ -239,6 +249,7 @@ async function toggleSwapSides() {
   }
   renderDiff(state.diffRows, selectedFile);
   await patchSettings({ swapDiffSides });
+  syncUrlState("replace");
 }
 
 async function toggleAutoHide() {
@@ -249,6 +260,7 @@ async function toggleAutoHide() {
   applySettings();
   if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
   await patchSettings({ autoHideUnchanged });
+  syncUrlState("replace");
 }
 
 async function toggleIgnoreOption(key) {
@@ -257,6 +269,7 @@ async function toggleIgnoreOption(key) {
   applySettings();
   await patchSettings({ [key]: enabled });
   await refreshAll();
+  syncUrlState("replace");
 }
 
 async function setFileViewMode(fileView) {
@@ -269,6 +282,7 @@ async function setFileViewMode(fileView) {
     fileView,
     expandedPaths
   });
+  syncUrlState("replace");
 }
 
 function syncAutoRefresh() {
@@ -406,6 +420,7 @@ async function refreshDiff(options = {}) {
     const selected = state.files.find((file) => file.path === state.selectedPath);
     if (selected) {
       await selectFile(selected, {
+        history: false,
         ...(options.selectOptions || {}),
         skipFileListRender: !filesChanged && options.quiet
       });
@@ -436,6 +451,10 @@ async function selectFile(file, options = {}) {
   }
   if (!options.preserveChange) actions.setCurrentChange(-1);
   if (!options.quiet) actions.setContextBlocks({});
+  if (options.history !== false) {
+    actions.patchNavigation({ diffScrollTop: 0 });
+    syncUrlState(options.history || "push");
+  }
   if (!options.skipFileListRender) {
     renderFiles();
     focusSelectedFile();
@@ -521,6 +540,7 @@ function toggleFileSelection(file) {
     selectFile(file, { keepSelection: true });
   } else {
     renderFiles();
+    syncUrlState("replace");
   }
 }
 
@@ -690,12 +710,14 @@ async function switchRepo(repoPath) {
   actions.setSelection({ path: null, paths: [] });
   await patchSettings({ repoPath, selectedPath: null, expandedPaths: null });
   await refreshAll();
+  syncUrlState("push");
 }
 
 async function diffAgainst(branch) {
   await patchSettings({ compareBranch: branch });
   closePalette();
   await refreshAll();
+  syncUrlState("push");
 }
 
 async function checkoutBranch(branch) {
@@ -703,6 +725,7 @@ async function checkoutBranch(branch) {
   try {
     await repositoryService.checkout(branch);
     await refreshAll();
+    syncUrlState("push");
   } catch (error) {
     showError(error);
   }
@@ -884,6 +907,7 @@ els.showGitMetaSetting.addEventListener("change", async () => {
   actions.patchSettings({ showGitMeta: els.showGitMetaSetting.checked });
   if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
   await patchSettings({ showGitMeta: state.settings.showGitMeta });
+  syncUrlState("replace");
 });
 els.autoRefreshSetting.addEventListener("change", async () => {
   actions.patchSettings({ autoRefresh: els.autoRefreshSetting.checked });
@@ -906,6 +930,7 @@ els.themeSetting.addEventListener("change", async () => {
     applySettings();
     await patchSettings({ [key]: input.checked });
     await refreshAll();
+    syncUrlState("replace");
   });
 });
 
@@ -920,6 +945,7 @@ document.querySelectorAll("input[name=fileView]").forEach((input) => {
         fileView: input.value,
         expandedPaths
       });
+      syncUrlState("replace");
     }
   });
 });

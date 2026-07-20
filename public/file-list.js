@@ -5,6 +5,7 @@ import { actions, state } from "./state.js";
 
 let callbacks = {
   patchSettings: async () => {},
+  navigationChanged: () => {},
   selectFile: async () => {},
   toggleFileSelection: () => {},
   rangeSelectFile: () => {},
@@ -21,6 +22,7 @@ export async function expandAllFolders() {
   actions.patchSettings({ expandedPaths: allFolderPaths() });
   renderFiles();
   await callbacks.patchSettings({ expandedPaths: state.settings.expandedPaths });
+  callbacks.navigationChanged("replace");
 }
 
 export async function collapseAllFolders() {
@@ -28,6 +30,7 @@ export async function collapseAllFolders() {
   actions.patchSettings({ expandedPaths: [] });
   renderFiles();
   await callbacks.patchSettings({ expandedPaths: [] });
+  callbacks.navigationChanged("replace");
 }
 
 export function renderFiles() {
@@ -258,6 +261,7 @@ async function setExpanded(path, expanded) {
   else paths.delete(path);
   await callbacks.patchSettings({ expandedPaths: [...paths].sort() });
   renderFiles();
+  callbacks.navigationChanged("replace");
 }
 
 function isExpanded(path) {

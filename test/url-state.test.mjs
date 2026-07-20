@@ -15,6 +15,7 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
       ignoreBlankLines: false,
       swapDiffSides: false,
       autoHideUnchanged: true,
+      showGitMeta: true,
       expandedPaths: ["src", "src/services"]
     },
     selectedPath: "src/app.py",

@@ -4,7 +4,8 @@ const booleanSettings = [
   ["lineEndings", "ignoreLineEndings"],
   ["blankLines", "ignoreBlankLines"],
   ["swap", "swapDiffSides"],
-  ["autoHide", "autoHideUnchanged"]
+  ["autoHide", "autoHideUnchanged"],
+  ["gitMeta", "showGitMeta"]
 ];
 
 export function selectUrlState(state) {
@@ -20,6 +21,7 @@ export function selectUrlState(state) {
       ignoreBlankLines: Boolean(settings.ignoreBlankLines),
       swapDiffSides: Boolean(settings.swapDiffSides),
       autoHideUnchanged: Boolean(settings.autoHideUnchanged),
+      showGitMeta: Boolean(settings.showGitMeta),
       expandedPaths: Array.isArray(settings.expandedPaths) ? settings.expandedPaths : null
     },
     currentBranch: state.repo?.currentBranch || null,
