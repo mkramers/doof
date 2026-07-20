@@ -1,6 +1,6 @@
 import { els } from "./dom.js";
 import { appendChangeCounts, displaySidesAreReversed } from "./path-utils.js";
-import { state } from "./state.js";
+import { actions, state } from "./state.js";
 
 const defaultContextLines = 3;
 const contextExpandStep = 20;
@@ -92,8 +92,7 @@ export function renderDiffOverview() {
 }
 
 export function renderDiff(rows, file) {
-  state.diffRows = rows;
-  state.diffChangeBlocks = [];
+  const changeBlocks = [];
   els.diffPanel.replaceChildren();
 
   const grid = document.createElement("div");
@@ -131,11 +130,11 @@ export function renderDiff(rows, file) {
           firstRowIndex: rowIndex,
           lastRowIndex: rowIndex
         };
-        state.diffChangeBlocks.push(activeBlock);
+        changeBlocks.push(activeBlock);
       } else {
         activeBlock.lastRowIndex = rowIndex;
       }
-      changeIndex = state.diffChangeBlocks.length - 1;
+      changeIndex = changeBlocks.length - 1;
     } else {
       activeBlock = null;
     }
@@ -154,7 +153,7 @@ export function renderDiff(rows, file) {
     }
     grid.append(...cells);
   });
-  state.diffChangeBlocks.forEach((_block, index) => {
+  changeBlocks.forEach((_block, index) => {
     const button = document.createElement("button");
     button.className = "hunk-clear-button";
     button.type = "button";
@@ -170,8 +169,9 @@ export function renderDiff(rows, file) {
     });
     grid.append(button);
   });
+  actions.setRenderedDiff(rows, changeBlocks);
   els.diffPanel.append(grid);
-  renderDiffCount(state.diffChangeBlocks.length, file);
+  renderDiffCount(changeBlocks.length, file);
   requestAnimationFrame(() => {
     positionHunkClearButtons();
     renderDiffOverview();
@@ -308,20 +308,21 @@ function contextButton(label, title, onClick) {
 function expandContext(entry, direction) {
   const current = state.expandedContextBlocks[entry.key] || {};
   if (direction === "all") {
-    state.expandedContextBlocks[entry.key] = { all: true };
+    actions.setContextBlocks({ ...state.expandedContextBlocks, [entry.key]: { all: true } });
   } else {
-    state.expandedContextBlocks[entry.key] = {
-      ...current,
-      [direction]: (current[direction] || defaultContextLines) + contextExpandStep
-    };
+    actions.setContextBlocks({
+      ...state.expandedContextBlocks,
+      [entry.key]: {
+        ...current,
+        [direction]: (current[direction] || defaultContextLines) + contextExpandStep
+      }
+    });
   }
   renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
 }
 
 export function renderDiffNotice({ title, message, actionLabel, onAction, file }) {
-  state.diffRows = [];
-  state.diffChangeBlocks = [];
-  state.currentChangeIndex = -1;
+  actions.clearDiff();
   renderDiffCount(0, file);
   els.diffPanel.replaceChildren();
   els.diffPanel.className = "diff-panel empty";
@@ -346,11 +347,7 @@ export function renderDiffNotice({ title, message, actionLabel, onAction, file }
 }
 
 export function clearDiff(renderRepoBadges) {
-  state.selectedPath = null;
-  state.selectedFilePaths = [];
-  state.diffRows = [];
-  state.diffChangeBlocks = [];
-  state.currentChangeIndex = -1;
+  actions.clearDiff(true);
   els.diffTitle.textContent = "Select a file";
   els.diffSubtitle.textContent = "Choose a changed file from the left panel.";
   els.diffStatusIcon.textContent = "F";
@@ -375,7 +372,7 @@ function renderDiffCount(changeCount, file) {
 export function setCurrentChange(changeIndex) {
   if (!state.diffChangeBlocks.length) return false;
   const normalizedIndex = changeIndex < 0 ? state.diffChangeBlocks.length - 1 : changeIndex;
-  state.currentChangeIndex = Math.max(0, Math.min(state.diffChangeBlocks.length - 1, normalizedIndex));
+  actions.setCurrentChange(Math.max(0, Math.min(state.diffChangeBlocks.length - 1, normalizedIndex)));
   const marker = els.diffPanel.querySelector(".selected-change-block");
   const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${state.currentChangeIndex}"]`)];
   positionSelectedChangeBlock(marker, cells);

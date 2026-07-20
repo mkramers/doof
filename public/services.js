@@ -1,0 +1,36 @@
+import { api } from "./api.js";
+
+export const settingsService = {
+  patch: (patch) => api("/api/settings", {
+    method: "PATCH",
+    body: JSON.stringify(patch)
+  })
+};
+
+export const repositoryService = {
+  current: () => api("/api/repo"),
+  list: () => api("/api/repos"),
+  branchSync: () => api("/api/branch-sync"),
+  checkout: (branch) => api("/api/checkout", {
+    method: "POST",
+    body: JSON.stringify({ branch })
+  })
+};
+
+export const diffService = {
+  list: (target) => api(`/api/diff?target=${encodeURIComponent(target)}`),
+  file({ target, path, oldPath, force = false }) {
+    const query = new URLSearchParams({ target, path });
+    if (oldPath) query.set("oldPath", oldPath);
+    if (force) query.set("force", "1");
+    return api(`/api/file-diff?${query}`);
+  },
+  restoreFiles: (paths) => api("/api/get-from-branch", {
+    method: "POST",
+    body: JSON.stringify({ paths })
+  }),
+  restoreHunk: ({ path, oldPath, rows }) => api("/api/get-hunk-from-branch", {
+    method: "POST",
+    body: JSON.stringify({ path, oldPath, rows })
+  })
+};

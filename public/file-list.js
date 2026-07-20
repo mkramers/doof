@@ -1,7 +1,7 @@
 import { els } from "./dom.js";
 import { createIcon } from "./icons.js";
 import { basename, dirname, displaySidesAreReversed, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
-import { state } from "./state.js";
+import { actions, state } from "./state.js";
 
 let callbacks = {
   patchSettings: async () => {},
@@ -18,20 +18,21 @@ export function configureFileList(nextCallbacks) {
 
 export async function expandAllFolders() {
   if (state.settings.fileView !== "tree") return;
-  state.settings.expandedPaths = allFolderPaths();
+  actions.patchSettings({ expandedPaths: allFolderPaths() });
   renderFiles();
   await callbacks.patchSettings({ expandedPaths: state.settings.expandedPaths });
 }
 
 export async function collapseAllFolders() {
   if (state.settings.fileView !== "tree") return;
-  state.settings.expandedPaths = [];
+  actions.patchSettings({ expandedPaths: [] });
   renderFiles();
   await callbacks.patchSettings({ expandedPaths: [] });
 }
 
 export function renderFiles() {
-  state.visibleFiles = [];
+  const visibleFiles = [];
+  actions.setVisibleFiles(visibleFiles);
   els.fileList.replaceChildren();
   if (!state.files.length) {
     const empty = document.createElement("div");
@@ -43,13 +44,14 @@ export function renderFiles() {
 
   if (state.settings.fileView === "flat") {
     const files = orderedFiles();
-    state.visibleFiles = files;
-    files.forEach((file) => els.fileList.append(fileRow(file, basename(file.path), dirname(file.path), 0)));
+    files.forEach((file) => els.fileList.append(fileRow(file, basename(file.path), dirname(file.path), 0, visibleFiles)));
+    actions.setVisibleFiles(visibleFiles);
     return;
   }
 
   const tree = buildTree(state.files);
-  renderTreeNode(tree, 0);
+  renderTreeNode(tree, 0, visibleFiles);
+  actions.setVisibleFiles(visibleFiles);
 }
 
 export function focusSelectedFile() {
@@ -70,7 +72,7 @@ export function revealFileInTree(path) {
     }
   }
   if (!changed) return false;
-  state.settings.expandedPaths = [...expanded].sort();
+  actions.patchSettings({ expandedPaths: [...expanded].sort() });
   return true;
 }
 
@@ -114,7 +116,7 @@ function countTree(node) {
   return count;
 }
 
-function renderTreeNode(node, depth) {
+function renderTreeNode(node, depth, visibleFiles) {
   const children = [
     ...[...node.folders.values()].map((folder) => ({ type: "folder", name: folder.name, folder })),
     ...node.files.map((file) => ({ type: "file", name: basename(file.path), file }))
@@ -124,11 +126,11 @@ function renderTreeNode(node, depth) {
     if (child.type === "folder") {
       const { folder } = child;
       els.fileList.append(folderRow(folder, depth));
-      if (isExpanded(folder.path)) renderTreeNode(folder, depth + 1);
+      if (isExpanded(folder.path)) renderTreeNode(folder, depth + 1, visibleFiles);
       return;
     }
     const { file } = child;
-    els.fileList.append(fileRow(file, basename(file.path), file.oldPath ? `renamed from ${file.oldPath}` : "", depth));
+    els.fileList.append(fileRow(file, basename(file.path), file.oldPath ? `renamed from ${file.oldPath}` : "", depth, visibleFiles));
   });
 }
 
@@ -176,8 +178,8 @@ function folderRow(folder, depth) {
   return button;
 }
 
-function fileRow(file, label, detail, depth) {
-  if (!state.visibleFiles.includes(file)) state.visibleFiles.push(file);
+function fileRow(file, label, detail, depth, visibleFiles) {
+  if (!visibleFiles.includes(file)) visibleFiles.push(file);
   const button = document.createElement("button");
   button.className = `file-row file-kind-${fileKind(file.path)} ${state.selectedFilePaths.includes(file.path) ? "selected" : ""}`;
   button.dataset.path = file.path;

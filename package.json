@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node server.mjs",
+    "test": "node --test",
     "test-repo": "node scripts/create-test-repo.mjs",
     "smoke": "node scripts/smoke.mjs"
   },

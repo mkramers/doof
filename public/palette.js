@@ -1,5 +1,5 @@
 import { els } from "./dom.js";
-import { state } from "./state.js";
+import { actions, state } from "./state.js";
 
 let callbacks = {
   checkoutBranch: async () => {},
@@ -13,10 +13,12 @@ export function configurePalette(nextCallbacks) {
 }
 
 export function openPalette(mode = "diff") {
-  state.paletteMode = mode;
-  state.selectedPaletteAction = mode === "current" ? "checkout" : "diff";
-  state.paletteQuery = "";
-  state.selectedBranchIndex = 0;
+  actions.patchPalette({
+    paletteMode: mode,
+    selectedPaletteAction: mode === "current" ? "checkout" : "diff",
+    paletteQuery: "",
+    selectedBranchIndex: 0
+  });
   els.palette.classList.remove("hidden");
   els.paletteInput.value = "";
   renderPalette();
@@ -30,7 +32,7 @@ export function closePalette() {
 
 export function renderPalette() {
   const entries = paletteEntries();
-  state.selectedBranchIndex = Math.min(state.selectedBranchIndex, Math.max(entries.length - 1, 0));
+  actions.patchPalette({ selectedBranchIndex: Math.min(state.selectedBranchIndex, Math.max(entries.length - 1, 0)) });
   els.paletteMeta.textContent = state.paletteMode === "current"
     ? "Type a command or branch. Checkout is selected first for branches."
     : "Type a command or branch. Diff is selected first for branches.";
@@ -53,7 +55,7 @@ export function renderPalette() {
     row.className = `palette-item ${item.type === "branch" ? "branch-palette-item" : "command-palette-item"} ${selectedRow && !item.disabled ? "active" : ""} ${item.disabled ? "disabled-palette-item" : ""} ${item.isCurrent ? "current-palette-item" : ""}`;
     row.addEventListener("click", () => {
       if (item.disabled) return;
-      state.selectedBranchIndex = index;
+      actions.patchPalette({ selectedBranchIndex: index });
       renderPalette();
     });
     row.addEventListener("dblclick", () => {

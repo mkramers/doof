@@ -18,6 +18,7 @@ npm run dev
 Then open <http://127.0.0.1:5173>. In another terminal, run:
 
 ```sh
+npm test
 npm run smoke
 ```
 
@@ -62,13 +63,18 @@ Key files:
   parsing, repository/worktree switching, and all mutating backend operations.
 - `public/app.js` — application orchestration, loading/refresh, event handlers,
   keyboard shortcuts, menus, selection, and auto-refresh.
+- `public/services.js` — repository, diff, and settings service boundary over
+  the JSON transport.
 - `public/diff-viewer.js` — side-by-side row rendering, syntax and character
   highlights, context folding, change navigation, hunk controls, and overview
   gutter.
 - `public/file-list.js` — flat/tree file lists, expansion, ordering, selection,
   and file navigation.
 - `public/palette.js` — fuzzy branch/command palette and branch actions.
-- `public/state.js` — the shared mutable client state object.
+- `public/state.js` — centralized store, reducer, actions, selectors, and a
+  read-only state facade.
+- `public/url-state.js` — URL codec and history controller boundary (not yet
+  connected to browser navigation).
 - `public/settings.js` — applies settings to the DOM and persists patches.
 - `public/dom.js` — central DOM element lookup table.
 - `public/path-utils.js` and `public/icons.js` — presentation helpers.
@@ -90,8 +96,8 @@ The main startup and refresh flow is:
 
 ## Behavior and Git semantics
 
-- The left side of the diff is the configured compare branch; the right side is
-  `HEAD` plus working-tree changes by default.
+- The left side of the diff is `HEAD` plus working-tree changes; the right side
+  is the configured compare branch by default.
 - Disabling local changes changes the comparison to `target..HEAD`.
 - “Swap sides” is visual only. It does not reverse the branches or Git command.
 - Ignore toggles map to `git diff --ignore-all-space`, `--ignore-cr-at-eol`, and
@@ -115,6 +121,7 @@ Read-only routes:
 
 - `GET /api/settings`
 - `GET /api/repo`
+- `GET /api/branch-sync`
 - `GET /api/repos`
 - `GET /api/worktrees`
 - `GET /api/diff?target=<branch>`
@@ -147,8 +154,9 @@ normal full-context diffs, binary handling, and the oversized-file opt-in path.
 It expects the generated fixture and a running server. It briefly changes the
 `includeLocalChanges` setting and restores it.
 
-There are currently no unit tests or automated browser tests. For UI changes,
-also manually verify the affected behavior in both tree and flat modes, plus
+`npm test` covers reducer transitions and URL-state serialization. There are no
+automated browser tests yet. For UI changes, also manually verify the affected
+behavior in both tree and flat modes, plus
 keyboard navigation where relevant. The generated fixture deliberately covers
 adds, deletes, modifications, a rename-like move, binary content, large files,
 multiple worktrees, tracked local edits, and an untracked file.
@@ -163,6 +171,7 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
 ## Current feature set
 
 - Fuzzy branch and command palette via `Cmd+K` / `Ctrl+K`.
+- Origin sync status for visible branches and branch palette entries.
 - Repository, current branch, and compare branch selectors.
 - Branch checkout with Git worktree awareness.
 - Tree and flat changed-file views with persisted folder expansion.
@@ -185,6 +194,8 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
 
 - Keep the browser dependency-free unless the project direction explicitly
   changes; code should continue to run as native ES modules.
+- Send client-state changes through actions in `public/state.js`; UI modules
+  should treat the exported `state` facade as read-only.
 - Keep Git/filesystem behavior behind the server API so a future Tauri boundary
   remains straightforward.
 - Treat paths received by mutating endpoints as untrusted. `safeRepoPath`

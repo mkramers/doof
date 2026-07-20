@@ -1,4 +1,3 @@
-import { api } from "./api.js";
 import { els } from "./dom.js";
 import {
   clearDiff,
@@ -33,7 +32,8 @@ import {
   runPaletteEntryAction
 } from "./palette.js";
 import { applySettings, patchSettings } from "./settings.js";
-import { state } from "./state.js";
+import { diffService, repositoryService } from "./services.js";
+import { actions, selectors, state } from "./state.js";
 
 configureFileList({
   patchSettings,
@@ -83,20 +83,16 @@ let toastTimer = null;
 
 async function loadPaletteBranchSync() {
   if (state.paletteSyncLoading || !state.repo) return;
-  state.paletteSyncLoading = true;
+  actions.patchPalette({ paletteSyncLoading: true });
   try {
-    const payload = await api("/api/branch-sync");
+    const payload = await repositoryService.branchSync();
     if (payload.root !== state.repo.root) return;
-    const syncByName = new Map(payload.branches.map((branch) => [branch.name, branch.originSync]));
-    state.repo.branchDetails = state.repo.branchDetails.map((branch) => ({
-      ...branch,
-      originSync: syncByName.get(branch.name) || branch.originSync
-    }));
+    actions.loadBranchSync(payload.root, payload.branches);
     if (!els.palette.classList.contains("hidden")) renderPalette();
   } catch (error) {
     showError(error);
   } finally {
-    state.paletteSyncLoading = false;
+    actions.patchPalette({ paletteSyncLoading: false });
   }
 }
 
@@ -184,14 +180,16 @@ async function refreshQuietly() {
 }
 
 async function toggleLocalChanges() {
-  state.settings.includeLocalChanges = state.settings.includeLocalChanges === false;
+  const includeLocalChanges = state.settings.includeLocalChanges === false;
+  actions.patchSettings({ includeLocalChanges });
   applySettings();
-  await patchSettings({ includeLocalChanges: state.settings.includeLocalChanges });
+  await patchSettings({ includeLocalChanges });
   await refreshAll();
 }
 
 async function toggleSwapSides() {
-  state.settings.swapDiffSides = !state.settings.swapDiffSides;
+  const swapDiffSides = !state.settings.swapDiffSides;
+  actions.patchSettings({ swapDiffSides });
   applySettings();
   const selectedFile = state.files.find((file) => file.path === state.selectedPath);
   renderFiles();
@@ -202,34 +200,36 @@ async function toggleSwapSides() {
     els.diffStatusIcon.title = statusLabel(displayStatus);
   }
   renderDiff(state.diffRows, selectedFile);
-  await patchSettings({ swapDiffSides: state.settings.swapDiffSides });
+  await patchSettings({ swapDiffSides });
 }
 
 async function toggleAutoHide() {
   if (!state.settings) return;
-  state.settings.autoHideUnchanged = !state.settings.autoHideUnchanged;
-  state.expandedContextBlocks = {};
+  const autoHideUnchanged = !state.settings.autoHideUnchanged;
+  actions.patchSettings({ autoHideUnchanged });
+  actions.setContextBlocks({});
   applySettings();
   if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
-  await patchSettings({ autoHideUnchanged: state.settings.autoHideUnchanged });
+  await patchSettings({ autoHideUnchanged });
 }
 
 async function toggleIgnoreOption(key) {
-  state.settings[key] = !state.settings[key];
+  const enabled = !state.settings[key];
+  actions.patchSettings({ [key]: enabled });
   applySettings();
-  await patchSettings({ [key]: state.settings[key] });
+  await patchSettings({ [key]: enabled });
   await refreshAll();
 }
 
 async function setFileViewMode(fileView) {
   if (state.settings.fileView === fileView) return;
-  state.settings.fileView = fileView;
-  if (fileView === "tree") state.settings.expandedPaths = allFolderPaths();
+  const expandedPaths = fileView === "tree" ? allFolderPaths() : state.settings.expandedPaths;
+  actions.patchSettings({ fileView, expandedPaths });
   applySettings();
   renderFiles();
   await patchSettings({
     fileView,
-    expandedPaths: state.settings.expandedPaths
+    expandedPaths
   });
 }
 
@@ -312,14 +312,8 @@ function renderRepoBadges() {
 
 async function refreshAll(options = {}) {
   try {
-    const repo = await api("/api/repo");
-    state.repo = repo;
-    state.settings = {
-      expandedPaths: null,
-      ...repo.settings
-    };
-    state.selectedPath = state.settings.selectedPath || null;
-    state.selectedFilePaths = state.selectedPath ? [state.selectedPath] : [];
+    const repo = await repositoryService.current();
+    actions.hydrate(repo);
     applySettings();
     renderRepoBadges();
     if (!options.skipWorktrees) {
@@ -335,23 +329,22 @@ async function refreshAll(options = {}) {
 
 async function refreshWorktrees() {
   try {
-    const payload = await api("/api/repos");
-    state.repos = payload.repos;
+    const payload = await repositoryService.list();
+    actions.setRepos(payload.repos);
     renderRepoMenu();
   } catch {
-    state.repos = [];
+    actions.setRepos([]);
   }
 }
 
 async function refreshDiff(options = {}) {
   try {
-    const diff = await api(`/api/diff?target=${encodeURIComponent(state.settings.compareBranch)}`);
+    const diff = await diffService.list(state.settings.compareBranch);
     const nextFilesSignature = fileListSignature(diff.files);
     const filesChanged = nextFilesSignature !== state.filesSignature;
-    state.files = diff.files;
-    state.filesSignature = nextFilesSignature;
+    actions.setFiles(diff.files, nextFilesSignature);
     if (state.settings.fileView === "tree" && !Array.isArray(state.settings.expandedPaths)) {
-      state.settings.expandedPaths = allFolderPaths();
+      actions.patchSettings({ expandedPaths: allFolderPaths() });
     }
     if (filesChanged || !options.quiet) renderFiles();
     const selected = state.files.find((file) => file.path === state.selectedPath);
@@ -361,10 +354,10 @@ async function refreshDiff(options = {}) {
         skipFileListRender: !filesChanged && options.quiet
       });
     } else {
-      state.selectedFilePaths = [];
+      actions.setSelection({ paths: [] });
       clearDiff(renderRepoBadges);
       if (state.settings.selectedPath) {
-        state.settings.selectedPath = null;
+        actions.patchSettings({ selectedPath: null });
         patchSettings({ selectedPath: null }).catch(showError);
       }
     }
@@ -375,19 +368,18 @@ async function refreshDiff(options = {}) {
 
 async function selectFile(file, options = {}) {
   const previousPath = state.selectedPath;
-  state.selectedPath = file.path;
-  if (!options.keepSelection) state.selectedFilePaths = [file.path];
+  actions.setSelection({ path: file.path, ...(options.keepSelection ? {} : { paths: [file.path] }) });
   const expandedChanged = revealFileInTree(file.path);
   const selectedChanged = state.settings.selectedPath !== file.path;
-  if (selectedChanged) state.settings.selectedPath = file.path;
+  if (selectedChanged) actions.patchSettings({ selectedPath: file.path });
   if (selectedChanged || expandedChanged) {
     patchSettings({
       selectedPath: file.path,
       expandedPaths: state.settings.expandedPaths
     }).catch(showError);
   }
-  if (!options.preserveChange) state.currentChangeIndex = -1;
-  if (!options.quiet) state.expandedContextBlocks = {};
+  if (!options.preserveChange) actions.setCurrentChange(-1);
+  if (!options.quiet) actions.setContextBlocks({});
   if (!options.skipFileListRender) {
     renderFiles();
     focusSelectedFile();
@@ -404,13 +396,15 @@ async function selectFile(file, options = {}) {
     els.diffPanel.className = "diff-panel";
     els.diffPanel.textContent = "Loading...";
   }
-  const query = new URLSearchParams({ target: state.settings.compareBranch, path: file.path });
-  if (file.oldPath) query.set("oldPath", file.oldPath);
-  if (options.forceFull || state.forceLoadedPaths[file.path]) query.set("force", "1");
   try {
-    const diff = await api(`/api/file-diff?${query}`);
+    const diff = await diffService.file({
+      target: state.settings.compareBranch,
+      path: file.path,
+      oldPath: file.oldPath,
+      force: options.forceFull || state.forceLoadedPaths[file.path]
+    });
     if (diff.binary) {
-      state.diffSignature = "";
+      actions.setDiffSignature("");
       renderDiffNotice({
         title: "Binary file",
         message: "Binary files are not displayed in the diff viewer.",
@@ -419,13 +413,13 @@ async function selectFile(file, options = {}) {
       return;
     }
     if (diff.tooLarge) {
-      state.diffSignature = "";
+      actions.setDiffSignature("");
       renderDiffNotice({
         title: "Large file",
         message: `${diff.lineCount.toLocaleString()} lines exceeds the ${diff.lineLimit.toLocaleString()} line preview limit.`,
         actionLabel: "Load full file",
         onAction: () => {
-          state.forceLoadedPaths[file.path] = true;
+          actions.forceLoadPath(file.path);
           selectFile(file, { ...options, forceFull: true });
         },
         file
@@ -437,7 +431,7 @@ async function selectFile(file, options = {}) {
       updateOverviewViewport();
       return;
     }
-    state.diffSignature = nextDiffSignature;
+    actions.setDiffSignature(nextDiffSignature);
     renderDiff(diff.rows, file);
     if (Number.isInteger(options.changeIndex)) {
       requestAnimationFrame(() => setCurrentChange(options.changeIndex));
@@ -464,7 +458,7 @@ function toggleFileSelection(file) {
   if (selected.has(file.path)) selected.delete(file.path);
   else selected.add(file.path);
   if (!selected.size) selected.add(file.path);
-  state.selectedFilePaths = [...selected];
+  actions.setSelection({ paths: [...selected] });
   if (!state.selectedPath || !selected.has(state.selectedPath)) {
     selectFile(file, { keepSelection: true });
   } else {
@@ -477,7 +471,7 @@ function rangeSelectFile(file) {
   const start = Math.max(0, files.findIndex((item) => item.path === state.selectedPath));
   const end = Math.max(0, files.findIndex((item) => item.path === file.path));
   const [from, to] = start <= end ? [start, end] : [end, start];
-  state.selectedFilePaths = files.slice(from, to + 1).map((item) => item.path);
+  actions.setSelection({ paths: files.slice(from, to + 1).map((item) => item.path) });
   selectFile(file, { keepSelection: true });
 }
 
@@ -485,7 +479,7 @@ function openFileContextMenu(file, event) {
   event.preventDefault();
   event.stopPropagation();
   if (!state.selectedFilePaths.includes(file.path)) {
-    state.selectedFilePaths = [file.path];
+    actions.setSelection({ paths: [file.path] });
     selectFile(file, { keepSelection: true });
   } else {
     renderFiles();
@@ -552,10 +546,10 @@ function openFileContextMenuFromRow(event) {
 }
 
 async function getSelectedFilesFromBranch() {
-  const paths = state.selectedFilePaths.length ? state.selectedFilePaths : state.selectedPath ? [state.selectedPath] : [];
+  const paths = selectors.selectedPaths();
   if (!paths.length) return;
   closeFileContextMenu();
-  await api("/api/get-from-branch", { method: "POST", body: JSON.stringify({ paths }) });
+  await diffService.restoreFiles(paths);
   await refreshAll();
 }
 
@@ -564,13 +558,10 @@ async function clearChangeBlock(changeIndex) {
   const block = state.diffChangeBlocks[changeIndex];
   if (!file || !block) return;
   const scrollTop = els.diffPanel.scrollTop;
-  await api("/api/get-hunk-from-branch", {
-    method: "POST",
-    body: JSON.stringify({
-      path: file.path,
-      oldPath: file.oldPath,
-      rows: state.diffRows.slice(block.firstRowIndex, block.lastRowIndex + 1)
-    })
+  await diffService.restoreHunk({
+    path: file.path,
+    oldPath: file.oldPath,
+    rows: state.diffRows.slice(block.firstRowIndex, block.lastRowIndex + 1)
   });
   await refreshDiff({ selectOptions: { preserveScrollTop: scrollTop, quiet: true } });
 }
@@ -638,7 +629,7 @@ function renderRepoMenu() {
 
 async function switchRepo(repoPath) {
   els.repoMenu.classList.add("hidden");
-  state.selectedPath = null;
+  actions.setSelection({ path: null, paths: [] });
   await patchSettings({ repoPath, selectedPath: null, expandedPaths: null });
   await refreshAll();
 }
@@ -652,7 +643,7 @@ async function diffAgainst(branch) {
 async function checkoutBranch(branch) {
   closePalette();
   try {
-    await api("/api/checkout", { method: "POST", body: JSON.stringify({ branch }) });
+    await repositoryService.checkout(branch);
     await refreshAll();
   } catch (error) {
     showError(error);
@@ -686,18 +677,18 @@ document.addEventListener("keydown", async (event) => {
     if (event.key === "Escape") closePalette();
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      state.selectedBranchIndex = Math.min(state.selectedBranchIndex + 1, entries.length - 1);
+      actions.patchPalette({ selectedBranchIndex: Math.min(state.selectedBranchIndex + 1, entries.length - 1) });
       renderPalette();
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      state.selectedBranchIndex = Math.max(state.selectedBranchIndex - 1, 0);
+      actions.patchPalette({ selectedBranchIndex: Math.max(state.selectedBranchIndex - 1, 0) });
       renderPalette();
     }
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       if (selected?.type === "branch") {
         event.preventDefault();
-        state.selectedPaletteAction = state.selectedPaletteAction === "diff" ? "checkout" : "diff";
+        actions.patchPalette({ selectedPaletteAction: state.selectedPaletteAction === "diff" ? "checkout" : "diff" });
         renderPalette();
       }
     }
@@ -733,8 +724,7 @@ document.addEventListener("keydown", async (event) => {
 });
 
 els.paletteInput.addEventListener("input", () => {
-  state.paletteQuery = els.paletteInput.value;
-  state.selectedBranchIndex = 0;
+  actions.patchPalette({ paletteQuery: els.paletteInput.value, selectedBranchIndex: 0 });
   renderPalette();
 });
 
@@ -833,18 +823,18 @@ els.settingsDialog.addEventListener("click", (event) => {
 });
 els.closeSettingsButton.addEventListener("click", closeSettingsDialog);
 els.showGitMetaSetting.addEventListener("change", async () => {
-  state.settings.showGitMeta = els.showGitMetaSetting.checked;
+  actions.patchSettings({ showGitMeta: els.showGitMetaSetting.checked });
   if (state.selectedPath) renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
   await patchSettings({ showGitMeta: state.settings.showGitMeta });
 });
 els.autoRefreshSetting.addEventListener("change", async () => {
-  state.settings.autoRefresh = els.autoRefreshSetting.checked;
+  actions.patchSettings({ autoRefresh: els.autoRefreshSetting.checked });
   applySettings();
   syncAutoRefresh();
   await patchSettings({ autoRefresh: state.settings.autoRefresh });
 });
 els.themeSetting.addEventListener("change", async () => {
-  state.settings.theme = els.themeSetting.value;
+  actions.patchSettings({ theme: els.themeSetting.value });
   applySettings();
   await patchSettings({ theme: state.settings.theme });
 });
@@ -854,7 +844,7 @@ els.themeSetting.addEventListener("change", async () => {
   [els.ignoreBlankLinesSetting, "ignoreBlankLines"]
 ].forEach(([input, key]) => {
   input.addEventListener("change", async () => {
-    state.settings[key] = input.checked;
+    actions.patchSettings({ [key]: input.checked });
     applySettings();
     await patchSettings({ [key]: input.checked });
     await refreshAll();
@@ -864,13 +854,13 @@ els.themeSetting.addEventListener("change", async () => {
 document.querySelectorAll("input[name=fileView]").forEach((input) => {
   input.addEventListener("change", async () => {
     if (input.checked) {
-      state.settings.fileView = input.value;
-      if (input.value === "tree") state.settings.expandedPaths = allFolderPaths();
+      const expandedPaths = input.value === "tree" ? allFolderPaths() : state.settings.expandedPaths;
+      actions.patchSettings({ fileView: input.value, expandedPaths });
       applySettings();
       renderFiles();
       await patchSettings({
         fileView: input.value,
-        expandedPaths: state.settings.expandedPaths
+        expandedPaths
       });
     }
   });
@@ -888,7 +878,7 @@ els.resizer.addEventListener("pointerdown", (event) => {
 els.resizer.addEventListener("pointermove", (event) => {
   if (!document.body.classList.contains("resizing")) return;
   const width = Math.max(260, Math.min(680, startWidth + event.clientX - startX));
-  state.settings.sidebarWidth = width;
+  actions.patchSettings({ sidebarWidth: width });
   applySettings();
 });
 

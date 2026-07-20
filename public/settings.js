@@ -1,12 +1,10 @@
-import { api } from "./api.js";
 import { els } from "./dom.js";
-import { state } from "./state.js";
+import { settingsService } from "./services.js";
+import { actions, state } from "./state.js";
 
 export async function patchSettings(patch) {
-  state.settings = await api("/api/settings", {
-    method: "PATCH",
-    body: JSON.stringify(patch)
-  });
+  const settings = await settingsService.patch(patch);
+  actions.patchSettings(settings);
   applySettings();
 }
 
