@@ -95,6 +95,8 @@ export function reduceState(current, action) {
         ...current,
         forceLoadedPaths: { ...current.forceLoadedPaths, [action.path]: true }
       };
+    case "diff/force-paths-set":
+      return { ...current, forceLoadedPaths: action.paths };
     case "palette/patched":
       return { ...current, ...action.patch };
     case "test/reset":
@@ -139,6 +141,7 @@ export const actions = {
   patchNavigation: (patch) => store.dispatch({ type: "navigation/patched", patch }),
   setContextBlocks: (blocks) => store.dispatch({ type: "diff/context-set", blocks }),
   forceLoadPath: (path) => store.dispatch({ type: "diff/force-path", path }),
+  setForceLoadedPaths: (paths) => store.dispatch({ type: "diff/force-paths-set", paths }),
   patchPalette: (patch) => store.dispatch({ type: "palette/patched", patch })
 };
 

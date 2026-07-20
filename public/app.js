@@ -34,7 +34,7 @@ import {
 import { applySettings, patchSettings } from "./settings.js";
 import { diffService, repositoryService, settingsService } from "./services.js";
 import { actions, selectors, state } from "./state.js";
-import { createUrlHistoryController, selectUrlState } from "./url-state.js";
+import { createUrlHistoryController, createUrlReplaceScheduler, selectUrlState } from "./url-state.js";
 
 configureFileList({
   patchSettings,
@@ -76,7 +76,9 @@ configurePalette({
 });
 
 configureDiffViewer({
-  clearChangeBlock
+  clearChangeBlock,
+  currentChangeChanged: scheduleUrlStateReplace,
+  contextChanged: scheduleUrlStateReplace
 });
 
 let autoRefreshTimer = null;
@@ -89,6 +91,9 @@ let urlStateReady = false;
 const urlHistory = createUrlHistoryController({
   windowObject: window,
   onNavigate: (snapshot) => restoreUrlState(snapshot)
+});
+const urlReplaceScheduler = createUrlReplaceScheduler({
+  replace: (snapshot) => urlHistory.replace(snapshot)
 });
 
 async function initializeApplication() {
@@ -104,11 +109,18 @@ async function initializeApplication() {
 
 function syncUrlState(method = "replace") {
   if (!urlStateReady || applyingUrlState) return;
+  urlReplaceScheduler.cancel();
   urlHistory[method](selectUrlState(state));
+}
+
+function scheduleUrlStateReplace() {
+  if (!urlStateReady || applyingUrlState) return;
+  urlReplaceScheduler.schedule(selectUrlState(state));
 }
 
 async function restoreUrlState(snapshot) {
   const generation = ++urlRestoreGeneration;
+  urlReplaceScheduler.cancel();
   applyingUrlState = true;
   try {
     const { repoPath, ...settingsPatch } = snapshot.settings;
@@ -375,10 +387,13 @@ async function refreshAll(options = {}) {
         currentChangeIndex: options.navigationState.currentChangeIndex,
         diffScrollTop: options.navigationState.diffScrollTop
       });
+      actions.setContextBlocks(options.navigationState.expandedContextBlocks);
+      actions.setForceLoadedPaths(options.navigationState.forceLoadedPaths);
       options.selectOptions = {
         ...(options.selectOptions || {}),
         keepSelection: true,
         preserveChange: true,
+        preserveContext: true,
         changeIndex: options.navigationState.currentChangeIndex,
         preserveScrollTop: options.navigationState.diffScrollTop,
         history: false
@@ -450,7 +465,7 @@ async function selectFile(file, options = {}) {
     }).catch(showError);
   }
   if (!options.preserveChange) actions.setCurrentChange(-1);
-  if (!options.quiet) actions.setContextBlocks({});
+  if (!options.quiet && !options.preserveContext) actions.setContextBlocks({});
   if (options.history !== false) {
     actions.patchNavigation({ diffScrollTop: 0 });
     syncUrlState(options.history || "push");
@@ -495,7 +510,8 @@ async function selectFile(file, options = {}) {
         actionLabel: "Load full file",
         onAction: () => {
           actions.forceLoadPath(file.path);
-          selectFile(file, { ...options, forceFull: true });
+          scheduleUrlStateReplace();
+          selectFile(file, { ...options, forceFull: true, history: "replace" });
         },
         file
       });
@@ -509,13 +525,20 @@ async function selectFile(file, options = {}) {
     actions.setDiffSignature(nextDiffSignature);
     renderDiff(diff.rows, file);
     if ((Number.isInteger(options.changeIndex) && options.changeIndex >= 0) || Number.isFinite(options.preserveScrollTop)) {
-      requestAnimationFrame(() => {
-        if (Number.isInteger(options.changeIndex) && options.changeIndex >= 0) {
-          setCurrentChange(options.changeIndex, { scroll: !Number.isFinite(options.preserveScrollTop) });
-        }
-        if (!Number.isFinite(options.preserveScrollTop)) return;
-        els.diffPanel.scrollTop = Math.max(0, Math.min(options.preserveScrollTop, els.diffPanel.scrollHeight - els.diffPanel.clientHeight));
-        updateOverviewViewport();
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          if (Number.isInteger(options.changeIndex) && options.changeIndex >= 0) {
+            setCurrentChange(options.changeIndex, {
+              scroll: !Number.isFinite(options.preserveScrollTop),
+              notify: false
+            });
+          }
+          if (Number.isFinite(options.preserveScrollTop)) {
+            els.diffPanel.scrollTop = Math.max(0, Math.min(options.preserveScrollTop, els.diffPanel.scrollHeight - els.diffPanel.clientHeight));
+            updateOverviewViewport();
+          }
+          resolve();
+        });
       });
     } else {
       requestAnimationFrame(() => {
@@ -857,7 +880,11 @@ els.ignoreOptionsButton.addEventListener("click", (event) => {
   els.ignoreOptionsMenu.classList.toggle("hidden", !wasHidden);
   if (wasHidden) positionIgnoreOptionsMenu();
 });
-els.diffPanel.addEventListener("scroll", updateOverviewViewport);
+els.diffPanel.addEventListener("scroll", () => {
+  updateOverviewViewport();
+  actions.patchNavigation({ diffScrollTop: els.diffPanel.scrollTop });
+  scheduleUrlStateReplace();
+});
 window.addEventListener("resize", positionDiffOverview);
 els.diffOverview.addEventListener("pointerdown", (event) => {
   if (event.target.classList.contains("overview-marker")) return;

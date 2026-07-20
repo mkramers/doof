@@ -28,7 +28,9 @@ export function selectUrlState(state) {
     selectedPath: state.selectedPath,
     selectedFilePaths: state.selectedFilePaths,
     currentChangeIndex: state.currentChangeIndex,
-    diffScrollTop: state.diffScrollTop
+    diffScrollTop: state.diffScrollTop,
+    expandedContextBlocks: state.expandedContextBlocks,
+    forceLoadedPaths: state.forceLoadedPaths
   };
 }
 
@@ -54,6 +56,12 @@ export function serializeUrlState(snapshot) {
   if (Number.isFinite(snapshot.diffScrollTop) && snapshot.diffScrollTop > 0) {
     params.set("scroll", String(Math.round(snapshot.diffScrollTop)));
   }
+  if (snapshot.expandedContextBlocks && Object.keys(snapshot.expandedContextBlocks).length) {
+    params.set("context", JSON.stringify(snapshot.expandedContextBlocks));
+  }
+  for (const [path, loaded] of Object.entries(snapshot.forceLoadedPaths || {})) {
+    if (loaded) params.append("force", path);
+  }
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -73,13 +81,17 @@ export function parseUrlState(input) {
   const selectedFilePaths = params.getAll("selected");
   const currentChangeIndex = nonNegativeInteger(params.get("change"), -1);
   const diffScrollTop = nonNegativeNumber(params.get("scroll"), 0);
+  const expandedContextBlocks = parseObject(params.get("context"));
+  const forceLoadedPaths = Object.fromEntries(params.getAll("force").map((path) => [path, true]));
   return {
     settings,
     currentBranch,
     selectedPath,
     selectedFilePaths: selectedFilePaths.length ? selectedFilePaths : selectedPath ? [selectedPath] : [],
     currentChangeIndex,
-    diffScrollTop
+    diffScrollTop,
+    expandedContextBlocks,
+    forceLoadedPaths
   };
 }
 
@@ -105,6 +117,32 @@ export function createUrlHistoryController({ windowObject, onNavigate }) {
     replace: (snapshot) => write("replaceState", snapshot),
     push: (snapshot) => write("pushState", snapshot),
     read: () => parseUrlState(windowObject.location.href)
+  };
+}
+
+export function createUrlReplaceScheduler({ replace, delay = 120, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  let timer = null;
+  let pending = null;
+  function flush() {
+    if (timer != null) clearTimer(timer);
+    timer = null;
+    if (pending == null) return;
+    const snapshot = pending;
+    pending = null;
+    replace(snapshot);
+  }
+  return {
+    schedule(snapshot) {
+      pending = snapshot;
+      if (timer != null) clearTimer(timer);
+      timer = setTimer(flush, delay);
+    },
+    flush,
+    cancel() {
+      if (timer != null) clearTimer(timer);
+      timer = null;
+      pending = null;
+    }
   };
 }
 
@@ -134,4 +172,14 @@ function nonNegativeNumber(value, fallback) {
   if (value == null || value === "") return fallback;
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function parseObject(value) {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
 }

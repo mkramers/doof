@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createUrlHistoryController, parseUrlState, selectUrlState, serializeUrlState } from "../public/url-state.js";
+import {
+  createUrlHistoryController,
+  createUrlReplaceScheduler,
+  parseUrlState,
+  selectUrlState,
+  serializeUrlState
+} from "../public/url-state.js";
 
 test("URL state round-trips navigation, options, folders, and scroll", () => {
   const snapshot = selectUrlState({
@@ -21,7 +27,9 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
     selectedPath: "src/app.py",
     selectedFilePaths: ["src/app.py", "README.md"],
     currentChangeIndex: 3,
-    diffScrollTop: 412.4
+    diffScrollTop: 412.4,
+    expandedContextBlocks: { "10-80": { top: 23, bottom: 3 } },
+    forceLoadedPaths: { "src/generated/report.py": true }
   });
   const parsed = parseUrlState(serializeUrlState(snapshot));
   assert.deepEqual(parsed, {
@@ -30,7 +38,9 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
     selectedPath: "src/app.py",
     selectedFilePaths: ["src/app.py", "README.md"],
     currentChangeIndex: 3,
-    diffScrollTop: 412
+    diffScrollTop: 412,
+    expandedContextBlocks: { "10-80": { top: 23, bottom: 3 } },
+    forceLoadedPaths: { "src/generated/report.py": true }
   });
 });
 
@@ -39,6 +49,8 @@ test("URL parsing rejects invalid numeric navigation values", () => {
   assert.equal(parsed.currentChangeIndex, -1);
   assert.equal(parsed.diffScrollTop, 0);
   assert.deepEqual(parsed.selectedFilePaths, ["README.md"]);
+  assert.deepEqual(parsed.expandedContextBlocks, {});
+  assert.deepEqual(parsed.forceLoadedPaths, {});
 });
 
 test("URL state preserves an explicitly collapsed folder tree", () => {
@@ -77,4 +89,22 @@ test("history controller writes state and restores it on popstate", () => {
   assert.equal(restored.selectedPath, "README.md");
   controller.stop();
   assert.equal(listeners.has("popstate"), false);
+});
+
+test("replace scheduler coalesces high-frequency state changes", () => {
+  let scheduled = null;
+  const replacements = [];
+  const scheduler = createUrlReplaceScheduler({
+    replace: (snapshot) => replacements.push(snapshot),
+    setTimer: (callback) => {
+      scheduled = callback;
+      return 1;
+    },
+    clearTimer: () => {}
+  });
+  scheduler.schedule({ diffScrollTop: 10 });
+  scheduler.schedule({ diffScrollTop: 20 });
+  assert.deepEqual(replacements, []);
+  scheduled();
+  assert.deepEqual(replacements, [{ diffScrollTop: 20 }]);
 });

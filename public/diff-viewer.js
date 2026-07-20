@@ -5,7 +5,9 @@ import { actions, state } from "./state.js";
 const defaultContextLines = 3;
 const contextExpandStep = 20;
 let callbacks = {
-  clearChangeBlock: async () => {}
+  clearChangeBlock: async () => {},
+  currentChangeChanged: () => {},
+  contextChanged: () => {}
 };
 
 export function configureDiffViewer(nextCallbacks) {
@@ -318,6 +320,7 @@ function expandContext(entry, direction) {
       }
     });
   }
+  callbacks.contextChanged();
   renderDiff(state.diffRows, state.files.find((file) => file.path === state.selectedPath));
 }
 
@@ -377,6 +380,7 @@ export function setCurrentChange(changeIndex, options = {}) {
   const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${state.currentChangeIndex}"]`)];
   positionSelectedChangeBlock(marker, cells);
   if (cells[0] && options.scroll !== false) scrollDiffPanelTo(cells[0]);
+  if (options.notify !== false) callbacks.currentChangeChanged(state.currentChangeIndex);
   return true;
 }
 
