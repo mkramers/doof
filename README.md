@@ -73,8 +73,8 @@ Key files:
 - `public/palette.js` — fuzzy branch/command palette and branch actions.
 - `public/state.js` — centralized store, reducer, actions, selectors, and a
   read-only state facade.
-- `public/url-state.js` — URL codec and history controller boundary (not yet
-  connected to browser navigation).
+- `public/url-state.js` — URL codec, browser history controller, and throttled
+  replacement for high-frequency navigation state.
 - `public/settings.js` — applies settings to the DOM and persists patches.
 - `public/dom.js` — central DOM element lookup table.
 - `public/path-utils.js` and `public/icons.js` — presentation helpers.
@@ -100,6 +100,8 @@ The main startup and refresh flow is:
   is the configured compare branch by default.
 - Disabling local changes changes the comparison to `target..HEAD`.
 - “Swap sides” is visual only. It does not reverse the branches or Git command.
+- Opening a stateful URL can switch repositories and check out its encoded
+  current branch. Back/Forward uses the same restoration path.
 - Ignore toggles map to `git diff --ignore-all-space`, `--ignore-cr-at-eol`, and
   `--ignore-blank-lines`.
 - Rename detection uses `-M`/`--find-renames`.
@@ -171,6 +173,8 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
 ## Current feature set
 
 - Fuzzy branch and command palette via `Cmd+K` / `Ctrl+K`.
+- URL-driven repository, branch, file, option, context, selected-change, and
+  diff-scroll state with Back/Forward restoration.
 - Origin sync status for visible branches and branch palette entries.
 - Repository, current branch, and compare branch selectors.
 - Branch checkout with Git worktree awareness.

@@ -42,17 +42,24 @@ the client boundary suitable for a future Tauri command adapter.
 
 ## URL state
 
-`public/url-state.js` defines the dormant URL contract. It currently provides:
+`public/url-state.js` defines the active URL contract. It provides:
 
 - selection of URL-owned state from the store;
 - deterministic serialization and parsing;
 - a browser history controller with push, replace, and popstate support.
 
-It is deliberately not connected to startup or rendering yet. Enabling it is a
-separate feature: repository/branch changes should create history entries,
-while high-frequency changes such as scrolling should use throttled replacement.
-The URL codec already covers repository, compare branch, selected files, view
-and diff options, expanded folders, selected change, and diff scroll position.
+Application startup and `popstate` restore that state through the same services
+and store actions used by direct interaction. Repository, current branch,
+compare branch, and file navigation create history entries. Options, expanded
+folders/context, multi-selection, selected changes, and high-frequency scrolling
+replace the current entry; scrolling is throttled. Restoration suppresses
+outbound writes and cancels pending scroll updates to avoid feedback loops.
+
+The URL codec covers repository, current and compare branches, selected files,
+view and diff options, expanded folders and context blocks, force-loaded large
+files, selected change, and diff scroll position. Theme, sidebar size, open
+menus, and loading state remain preferences or ephemeral UI rather than
+navigation state.
 
 ## Diff review boundary
 
