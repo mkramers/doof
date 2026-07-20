@@ -32,8 +32,9 @@ import {
   runPaletteEntryAction
 } from "./palette.js";
 import { applySettings, patchSettings } from "./settings.js";
-import { diffService, repositoryService } from "./services.js";
+import { diffService, repositoryService, settingsService } from "./services.js";
 import { actions, selectors, state } from "./state.js";
+import { createUrlHistoryController, selectUrlState } from "./url-state.js";
 
 configureFileList({
   patchSettings,
@@ -80,6 +81,43 @@ configureDiffViewer({
 let autoRefreshTimer = null;
 let autoRefreshInFlight = false;
 let toastTimer = null;
+let applyingUrlState = false;
+let urlRestoreGeneration = 0;
+
+const urlHistory = createUrlHistoryController({
+  windowObject: window,
+  onNavigate: (snapshot) => restoreUrlState(snapshot)
+});
+
+async function initializeApplication() {
+  if (window.location.search.length > 1) {
+    await restoreUrlState(urlHistory.read());
+  } else {
+    await refreshAll();
+    urlHistory.replace(selectUrlState(state));
+  }
+  urlHistory.start();
+}
+
+async function restoreUrlState(snapshot) {
+  const generation = ++urlRestoreGeneration;
+  applyingUrlState = true;
+  try {
+    const { repoPath, ...settingsPatch } = snapshot.settings;
+    if (repoPath) await settingsService.patch({ repoPath });
+    await settingsService.patch({ ...settingsPatch, selectedPath: snapshot.selectedPath });
+    const repo = await repositoryService.current();
+    if (snapshot.currentBranch && snapshot.currentBranch !== repo.currentBranch) {
+      await repositoryService.checkout(snapshot.currentBranch);
+    }
+    if (generation !== urlRestoreGeneration) return;
+    await refreshAll({ navigationState: snapshot });
+  } catch (error) {
+    showError(error);
+  } finally {
+    if (generation === urlRestoreGeneration) applyingUrlState = false;
+  }
+}
 
 async function loadPaletteBranchSync() {
   if (state.paletteSyncLoading || !state.repo) return;
@@ -314,6 +352,24 @@ async function refreshAll(options = {}) {
   try {
     const repo = await repositoryService.current();
     actions.hydrate(repo);
+    if (options.navigationState) {
+      actions.setSelection({
+        path: options.navigationState.selectedPath,
+        paths: options.navigationState.selectedFilePaths
+      });
+      actions.patchNavigation({
+        currentChangeIndex: options.navigationState.currentChangeIndex,
+        diffScrollTop: options.navigationState.diffScrollTop
+      });
+      options.selectOptions = {
+        ...(options.selectOptions || {}),
+        keepSelection: true,
+        preserveChange: true,
+        changeIndex: options.navigationState.currentChangeIndex,
+        preserveScrollTop: options.navigationState.diffScrollTop,
+        history: false
+      };
+    }
     applySettings();
     renderRepoBadges();
     if (!options.skipWorktrees) {
@@ -433,10 +489,12 @@ async function selectFile(file, options = {}) {
     }
     actions.setDiffSignature(nextDiffSignature);
     renderDiff(diff.rows, file);
-    if (Number.isInteger(options.changeIndex)) {
-      requestAnimationFrame(() => setCurrentChange(options.changeIndex));
-    } else if (Number.isFinite(options.preserveScrollTop)) {
+    if ((Number.isInteger(options.changeIndex) && options.changeIndex >= 0) || Number.isFinite(options.preserveScrollTop)) {
       requestAnimationFrame(() => {
+        if (Number.isInteger(options.changeIndex) && options.changeIndex >= 0) {
+          setCurrentChange(options.changeIndex, { scroll: !Number.isFinite(options.preserveScrollTop) });
+        }
+        if (!Number.isFinite(options.preserveScrollTop)) return;
         els.diffPanel.scrollTop = Math.max(0, Math.min(options.preserveScrollTop, els.diffPanel.scrollHeight - els.diffPanel.clientHeight));
         updateOverviewViewport();
       });
@@ -890,4 +948,4 @@ els.resizer.addEventListener("pointerup", async (event) => {
 });
 
 mountToolbarIcons();
-refreshAll();
+initializeApplication();

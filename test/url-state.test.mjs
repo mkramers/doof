@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseUrlState, selectUrlState, serializeUrlState } from "../public/url-state.js";
+import { createUrlHistoryController, parseUrlState, selectUrlState, serializeUrlState } from "../public/url-state.js";
 
 test("URL state round-trips navigation, options, folders, and scroll", () => {
   const snapshot = selectUrlState({
@@ -43,4 +43,37 @@ test("URL parsing rejects invalid numeric navigation values", () => {
 test("URL state preserves an explicitly collapsed folder tree", () => {
   const parsed = parseUrlState(serializeUrlState({ settings: { expandedPaths: [] } }));
   assert.deepEqual(parsed.settings.expandedPaths, []);
+});
+
+test("history controller writes state and restores it on popstate", () => {
+  const listeners = new Map();
+  const writes = [];
+  const windowObject = {
+    location: { href: "http://local/diff#overview" },
+    history: {
+      state: { retained: true },
+      replaceState(state, _title, url) {
+        writes.push({ method: "replace", state, url: String(url) });
+        windowObject.location.href = String(url);
+      },
+      pushState(state, _title, url) {
+        writes.push({ method: "push", state, url: String(url) });
+        windowObject.location.href = String(url);
+      }
+    },
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    removeEventListener: (type) => listeners.delete(type)
+  };
+  let restored = null;
+  const controller = createUrlHistoryController({ windowObject, onNavigate: (state) => { restored = state; } });
+  controller.start();
+  controller.replace({ settings: { compareBranch: "main" }, selectedPath: "README.md" });
+  assert.equal(writes[0].method, "replace");
+  assert.equal(writes[0].state.retained, true);
+  assert.match(writes[0].url, /base=main/);
+  assert.match(writes[0].url, /#overview$/);
+  listeners.get("popstate")();
+  assert.equal(restored.selectedPath, "README.md");
+  controller.stop();
+  assert.equal(listeners.has("popstate"), false);
 });

@@ -369,14 +369,14 @@ function renderDiffCount(changeCount, file) {
   if (file) appendChangeCounts(els.diffCount, file, { swapped: displaySidesAreReversed(state.settings) });
 }
 
-export function setCurrentChange(changeIndex) {
+export function setCurrentChange(changeIndex, options = {}) {
   if (!state.diffChangeBlocks.length) return false;
   const normalizedIndex = changeIndex < 0 ? state.diffChangeBlocks.length - 1 : changeIndex;
   actions.setCurrentChange(Math.max(0, Math.min(state.diffChangeBlocks.length - 1, normalizedIndex)));
   const marker = els.diffPanel.querySelector(".selected-change-block");
   const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${state.currentChangeIndex}"]`)];
   positionSelectedChangeBlock(marker, cells);
-  if (cells[0]) scrollDiffPanelTo(cells[0]);
+  if (cells[0] && options.scroll !== false) scrollDiffPanelTo(cells[0]);
   return true;
 }
 
