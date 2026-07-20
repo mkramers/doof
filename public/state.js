@@ -17,5 +17,6 @@ export const state = {
   selectedBranchIndex: 0,
   selectedPaletteAction: "diff",
   paletteMode: "diff",
-  paletteQuery: ""
+  paletteQuery: "",
+  paletteSyncLoading: false
 };

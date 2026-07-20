@@ -404,18 +404,42 @@ function parseUnifiedDiff(diffText) {
   return pairChangedLines(rows);
 }
 
-async function repoInfo(repoPath) {
+async function repoInfo(repoPath, syncBranches = []) {
   const [root, current, branchesRaw] = await Promise.all([
     git(["rev-parse", "--show-toplevel"], repoPath),
     git(["branch", "--show-current"], repoPath),
     git(["for-each-ref", "--sort=-committerdate", "--format=%(refname:short)%00%(committerdate:iso8601-strict)", "refs/heads"], repoPath)
   ]);
-  const branchDetails = branchesRaw
+  const localBranchDetails = branchesRaw
     ? branchesRaw.split("\n").filter(Boolean).map((line) => {
         const [name, updatedAt] = line.split("\0");
         return { name, updatedAt, isCurrent: name === current };
       })
     : [];
+  const visibleBranches = syncBranches === true ? null : new Set([current, ...syncBranches]);
+  const branchDetails = await Promise.all(localBranchDetails.map(async (branch) => {
+    if (visibleBranches && !visibleBranches.has(branch.name)) return branch;
+    const remote = `origin/${branch.name}`;
+    const remoteRef = `refs/remotes/${remote}`;
+    const remoteExists = await gitOrNull(["show-ref", "--verify", "--quiet", remoteRef], repoPath) != null;
+    if (!remoteExists) {
+      return {
+        ...branch,
+        originSync: { status: "missing", remote, ahead: 0, behind: 0 }
+      };
+    }
+    const counts = await git(["rev-list", "--left-right", "--count", `${branch.name}...${remoteRef}`], repoPath);
+    const [ahead, behind] = counts.trim().split(/\s+/).map(Number);
+    return {
+      ...branch,
+      originSync: {
+        status: ahead === 0 && behind === 0 ? "synced" : "out-of-sync",
+        remote,
+        ahead,
+        behind
+      }
+    };
+  }));
   return {
     root,
     currentBranch: current,
@@ -445,8 +469,15 @@ async function routeApi(req, res, pathname) {
     return json(res, 200, next);
   }
   if (pathname === "/api/repo" && req.method === "GET") {
-    const info = await repoInfo(settings.repoPath);
+    const info = await repoInfo(settings.repoPath, [settings.compareBranch]);
     return json(res, 200, { ...info, settings });
+  }
+  if (pathname === "/api/branch-sync" && req.method === "GET") {
+    const info = await repoInfo(settings.repoPath, true);
+    return json(res, 200, {
+      root: info.root,
+      branches: info.branchDetails.map(({ name, originSync }) => ({ name, originSync }))
+    });
   }
   if (pathname === "/api/repos" && req.method === "GET") {
     const repos = await Promise.all(repoChoices(settings).map(async (repo) => ({
@@ -475,10 +506,10 @@ async function routeApi(req, res, pathname) {
         expandedPaths: null
       };
       await saveSettings(nextSettings);
-      return json(res, 200, { ...(await repoInfo(existing.path)), settings: nextSettings, switchedWorktree: true });
+      return json(res, 200, { ...(await repoInfo(existing.path, [nextSettings.compareBranch])), settings: nextSettings, switchedWorktree: true });
     }
     await git(["checkout", branch], settings.repoPath);
-    return json(res, 200, { ...(await repoInfo(settings.repoPath)), settings });
+    return json(res, 200, { ...(await repoInfo(settings.repoPath, [settings.compareBranch])), settings });
   }
   if (pathname === "/api/get-from-branch" && req.method === "POST") {
     const { paths } = await readBody(req);

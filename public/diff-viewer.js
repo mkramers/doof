@@ -1,5 +1,5 @@
 import { els } from "./dom.js";
-import { appendChangeCounts } from "./path-utils.js";
+import { appendChangeCounts, displaySidesAreReversed } from "./path-utils.js";
 import { state } from "./state.js";
 
 const defaultContextLines = 3;
@@ -101,10 +101,13 @@ export function renderDiff(rows, file) {
   const selectedBlock = document.createElement("div");
   selectedBlock.className = "selected-change-block hidden";
   grid.append(selectedBlock);
+  const syntaxState = { left: {}, right: {} };
+  const syntaxPath = file?.path || "";
   let activeBlock = null;
   renderEntries(rows).forEach((entry) => {
     if (entry.type === "context-gap") {
       grid.append(contextGapRow(entry));
+      advanceSyntaxState(rows, entry.hiddenStart, entry.hiddenEnd, syntaxPath, syntaxState);
       activeBlock = null;
       return;
     }
@@ -136,12 +139,11 @@ export function renderDiff(rows, file) {
     } else {
       activeBlock = null;
     }
-    const syntaxPath = file?.path || "";
     const cells = [
       cell("line-no left-no", row.leftNumber, rowType),
-      codeCell("cell left", renderedCode(row.leftText, row.rightText, "left", rowType, syntaxPath), rowType),
+      codeCell("cell left", renderedCode(row.leftText, row.rightText, "left", rowType, syntaxPath, syntaxState.left), rowType),
       cell("line-no right-no", row.rightNumber, rowType),
-      codeCell("cell right", renderedCode(row.rightText, row.leftText, "right", rowType, syntaxPath), rowType)
+      codeCell("cell right", renderedCode(row.rightText, row.leftText, "right", rowType, syntaxPath, syntaxState.right), rowType)
     ];
     if (changeIndex >= 0) {
       cells.forEach((item) => {
@@ -190,7 +192,7 @@ function positionHunkClearButtons() {
 }
 
 function displayRow(row) {
-  if (!state.settings?.swapDiffSides) return row;
+  if (!displaySidesAreReversed(state.settings)) return row;
   if (row.type === "add") {
     return {
       ...row,
@@ -255,13 +257,29 @@ function renderEntries(rows) {
     }
     const hiddenCount = Math.max(0, bottomStart - topEnd - 1);
     if (hiddenCount > 0) {
-      entries.push({ type: "context-gap", key, start, end, hiddenCount });
+      entries.push({
+        type: "context-gap",
+        key,
+        start,
+        end,
+        hiddenStart: topEnd + 1,
+        hiddenEnd: bottomStart - 1,
+        hiddenCount
+      });
     }
     for (let rowIndex = Math.max(topEnd + 1, bottomStart); rowIndex <= end; rowIndex += 1) {
       entries.push({ type: "row", row: rows[rowIndex], rowIndex });
     }
   }
   return entries;
+}
+
+function advanceSyntaxState(rows, start, end, path, syntaxState) {
+  for (let index = start; index <= end; index += 1) {
+    const row = displayRow(rows[index]);
+    highlightSyntax(row.leftText, path, syntaxState.left);
+    highlightSyntax(row.rightText, path, syntaxState.right);
+  }
 }
 
 function contextGapRow(entry) {
@@ -351,7 +369,7 @@ function renderDiffCount(changeCount, file) {
   changes.className = "count-total";
   changes.textContent = `${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
   els.diffCount.append(changes);
-  if (file) appendChangeCounts(els.diffCount, file, { swapped: state.settings?.swapDiffSides });
+  if (file) appendChangeCounts(els.diffCount, file, { swapped: displaySidesAreReversed(state.settings) });
 }
 
 export function setCurrentChange(changeIndex) {
@@ -428,18 +446,21 @@ function markedText(text, otherText, side, type) {
   ].join("");
 }
 
-function renderedCode(text, otherText, side, type, path) {
-  if (type === "modify") return markedText(text, otherText, side, type);
-  return highlightSyntax(text, path);
+function renderedCode(text, otherText, side, type, path, syntaxState) {
+  if (type === "modify") {
+    highlightSyntax(text, path, syntaxState);
+    return markedText(text, otherText, side, type);
+  }
+  return highlightSyntax(text, path, syntaxState);
 }
 
-function highlightSyntax(text, path) {
+function highlightSyntax(text, path, syntaxState) {
   const language = languageForPath(path);
   if (!language || !text) return escapeHtml(text);
   if (language === "markdown") return highlightMarkdown(text);
   if (language === "yaml") return highlightYaml(text);
   if (language === "json") return highlightJson(text);
-  if (language === "python") return highlightCode(text, pythonKeywords);
+  if (language === "python") return highlightPython(text, syntaxState);
   return highlightCode(text, jsKeywords);
 }
 
@@ -476,6 +497,53 @@ function highlightCode(text, keywords) {
   });
 }
 
+function highlightPython(text, syntaxState = {}) {
+  const activeDelimiter = syntaxState.pythonTripleQuote;
+  if (activeDelimiter) {
+    const closingIndex = text.indexOf(activeDelimiter);
+    if (closingIndex < 0) return span("syntax-string", text);
+    syntaxState.pythonTripleQuote = null;
+    const stringEnd = closingIndex + activeDelimiter.length;
+    return span("syntax-string", text.slice(0, stringEnd))
+      + highlightPython(text.slice(stringEnd), syntaxState);
+  }
+
+  const openingIndex = pythonTripleQuoteIndex(text);
+  if (openingIndex < 0) return highlightCode(text, pythonKeywords);
+  const delimiter = text.slice(openingIndex, openingIndex + 3);
+  const closingIndex = text.indexOf(delimiter, openingIndex + delimiter.length);
+  const prefix = highlightCode(text.slice(0, openingIndex), pythonKeywords);
+  if (closingIndex < 0) {
+    syntaxState.pythonTripleQuote = delimiter;
+    return prefix + span("syntax-string", text.slice(openingIndex));
+  }
+  const stringEnd = closingIndex + delimiter.length;
+  return prefix
+    + span("syntax-string", text.slice(openingIndex, stringEnd))
+    + highlightPython(text.slice(stringEnd), syntaxState);
+}
+
+function pythonTripleQuoteIndex(text) {
+  let quote = "";
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote) {
+      if (char === "\\") {
+        index += 1;
+      } else if (char === quote) {
+        quote = "";
+      }
+      continue;
+    }
+    if (char === "#") return -1;
+    if ((char === "\"" || char === "'") && text.slice(index, index + 3) === char.repeat(3)) {
+      return index;
+    }
+    if (char === "\"" || char === "'") quote = char;
+  }
+  return -1;
+}
+
 function highlightJson(text) {
   return tokenize(text, /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?\b/g, (token, match) => {
     if (match[2]) return `${span("syntax-property", match[1])}${escapeHtml(match[2])}`;
@@ -489,14 +557,16 @@ function highlightYaml(text) {
   const commentIndex = text.indexOf("#");
   const body = commentIndex >= 0 ? text.slice(0, commentIndex) : text;
   const comment = commentIndex >= 0 ? span("syntax-comment", text.slice(commentIndex)) : "";
-  const highlighted = body.replace(/^(\s*[-]?\s*)([A-Za-z0-9_.-]+)(\s*:)/, (_match, prefix, key, suffix) => (
-    `${escapeHtml(prefix)}${span("syntax-property", key)}${escapeHtml(suffix)}`
-  ));
-  return tokenize(highlighted, /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?\b)/g, (token) => {
+  const keyMatch = /^(\s*[-]?\s*)([A-Za-z0-9_.-]+)(\s*:)/.exec(body);
+  const prefix = keyMatch
+    ? `${escapeHtml(keyMatch[1])}${span("syntax-property", keyMatch[2])}${escapeHtml(keyMatch[3])}`
+    : "";
+  const value = keyMatch ? body.slice(keyMatch[0].length) : body;
+  return prefix + tokenize(value, /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:true|false|null)\b|-?\b\d+(?:\.\d+)?\b)/g, (token) => {
     if (token.startsWith("\"") || token.startsWith("'")) return span("syntax-string", token);
     if (/^(true|false|null)$/.test(token)) return span("syntax-keyword", token);
     return span("syntax-number", token);
-  }, true) + comment;
+  }) + comment;
 }
 
 function highlightMarkdown(text) {
@@ -504,15 +574,15 @@ function highlightMarkdown(text) {
   return tokenize(text, /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g, (token) => span("syntax-string", token));
 }
 
-function tokenize(text, pattern, render, inputIsHtml = false) {
+function tokenize(text, pattern, render) {
   let html = "";
   let index = 0;
   for (const match of text.matchAll(pattern)) {
-    html += inputIsHtml ? text.slice(index, match.index) : escapeHtml(text.slice(index, match.index));
+    html += escapeHtml(text.slice(index, match.index));
     html += render(match[0], match);
     index = match.index + match[0].length;
   }
-  html += inputIsHtml ? text.slice(index) : escapeHtml(text.slice(index));
+  html += escapeHtml(text.slice(index));
   return html;
 }
 

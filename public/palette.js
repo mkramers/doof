@@ -4,6 +4,7 @@ import { state } from "./state.js";
 let callbacks = {
   checkoutBranch: async () => {},
   diffAgainst: async () => {},
+  loadBranchSync: async () => {},
   commands: {}
 };
 
@@ -19,6 +20,7 @@ export function openPalette(mode = "diff") {
   els.palette.classList.remove("hidden");
   els.paletteInput.value = "";
   renderPalette();
+  callbacks.loadBranchSync();
   requestAnimationFrame(() => els.paletteInput.focus());
 }
 
@@ -41,7 +43,8 @@ export function renderPalette() {
   currentLabel.textContent = "Current branch";
   const currentName = document.createElement("strong");
   currentName.textContent = state.repo?.currentBranch || "unknown";
-  els.paletteCurrent.append(currentIcon, currentLabel, currentName);
+  const currentBranch = state.repo?.branchDetails?.find((branch) => branch.isCurrent);
+  els.paletteCurrent.append(currentIcon, currentLabel, currentName, branchSyncBadge(currentBranch));
   els.paletteList.replaceChildren();
   entries.forEach((item, index) => {
     const row = document.createElement("button");
@@ -66,18 +69,46 @@ export function renderPalette() {
     if (item.type === "command") {
       meta.textContent = item.meta || "";
     } else if (item.isCurrent) {
-      meta.textContent = "current branch";
+      meta.replaceChildren(branchSyncBadge(item), "current branch");
     } else if (selectedRow) {
       meta.replaceChildren(
+        branchSyncBadge(item),
         actionChip("Diff", state.selectedPaletteAction === "diff", () => runPaletteBranchAction(item.name, "diff")),
         actionChip("Checkout", state.selectedPaletteAction === "checkout", () => runPaletteBranchAction(item.name, "checkout"))
       );
     } else {
-      meta.textContent = "diff / checkout";
+      meta.replaceChildren(branchSyncBadge(item), "diff / checkout");
     }
     row.append(icon, name, meta);
     els.paletteList.append(row);
   });
+}
+
+function branchSyncBadge(branch) {
+  const sync = branch?.originSync;
+  const badge = document.createElement("span");
+  badge.className = `branch-sync palette-branch-sync branch-sync-${sync?.status || "loading"}`;
+  if (!sync) {
+    badge.textContent = "…";
+    badge.title = "Checking origin status";
+    badge.setAttribute("aria-label", "Checking origin status");
+    return badge;
+  }
+  if (sync.status === "synced") {
+    badge.textContent = "✓";
+    badge.title = `In sync with ${sync.remote}`;
+  } else if (sync.status === "missing") {
+    badge.textContent = "∅";
+    badge.title = `No ${sync.remote} branch`;
+  } else {
+    const parts = [];
+    if (sync.ahead) parts.push(`+${sync.ahead}`);
+    if (sync.behind) parts.push(`−${sync.behind}`);
+    badge.textContent = parts.join(" ");
+    badge.title = `${sync.ahead} ahead, ${sync.behind} behind ${sync.remote}`;
+  }
+  badge.setAttribute("aria-label", badge.title);
+  return badge;
 }
 
 export function paletteEntries() {

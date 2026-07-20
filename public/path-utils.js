@@ -35,6 +35,12 @@ export function visualStatus(status, swapped = false) {
   return status;
 }
 
+// The default UI order is working branch → comparison branch, the inverse of
+// Git's native comparison order. Enabling the Swap control restores Git order.
+export function displaySidesAreReversed(settings) {
+  return settings?.swapDiffSides !== true;
+}
+
 export function formatCount(value) {
   return value == null ? "-" : String(value);
 }

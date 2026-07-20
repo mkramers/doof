@@ -7,6 +7,8 @@ export const els = {
   diffBranchRow: document.querySelector("#diffBranchRow"),
   currentBranchValue: document.querySelector("#currentBranchValue"),
   diffBranchValue: document.querySelector("#diffBranchValue"),
+  currentBranchSync: document.querySelector("#currentBranchSync"),
+  diffBranchSync: document.querySelector("#diffBranchSync"),
   repoMenu: document.querySelector("#repoMenu"),
   repoList: document.querySelector("#repoList"),
   fileList: document.querySelector("#fileList"),

@@ -1,6 +1,6 @@
 import { els } from "./dom.js";
 import { createIcon } from "./icons.js";
-import { basename, dirname, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
+import { basename, dirname, displaySidesAreReversed, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
 import { state } from "./state.js";
 
 let callbacks = {
@@ -196,7 +196,7 @@ function fileRow(file, label, detail, depth) {
   });
 
   const status = document.createElement("span");
-  const displayStatus = visualStatus(file.status, state.settings?.swapDiffSides);
+  const displayStatus = visualStatus(file.status, displaySidesAreReversed(state.settings));
   status.className = `status file-icon status-${displayStatus}`;
   status.title = `${statusLabel(displayStatus)} ${fileKind(file.path)} file`;
   status.textContent = fileKindLabel(file.path);
@@ -224,7 +224,7 @@ function fileRow(file, label, detail, depth) {
 function changeBars(file) {
   const added = Number(file.added || 0);
   const deleted = Number(file.deleted || 0);
-  const swapped = Boolean(state.settings?.swapDiffSides);
+  const swapped = displaySidesAreReversed(state.settings);
   const displayAdded = swapped ? deleted : added;
   const displayDeleted = swapped ? added : deleted;
   const total = displayAdded + displayDeleted;

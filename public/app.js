@@ -23,7 +23,7 @@ import {
   selectAdjacentVisibleFile
 } from "./file-list.js";
 import { mountIcon } from "./icons.js";
-import { appendChangeCounts, basename, statusGlyph, statusLabel, visualStatus } from "./path-utils.js";
+import { appendChangeCounts, basename, displaySidesAreReversed, statusGlyph, statusLabel, visualStatus } from "./path-utils.js";
 import {
   closePalette,
   configurePalette,
@@ -47,6 +47,7 @@ configureFileList({
 configurePalette({
   checkoutBranch,
   diffAgainst,
+  loadBranchSync: loadPaletteBranchSync,
   commands: {
     refresh: refreshQuietly,
     openSettings: openSettingsDialog,
@@ -79,6 +80,25 @@ configureDiffViewer({
 let autoRefreshTimer = null;
 let autoRefreshInFlight = false;
 let toastTimer = null;
+
+async function loadPaletteBranchSync() {
+  if (state.paletteSyncLoading || !state.repo) return;
+  state.paletteSyncLoading = true;
+  try {
+    const payload = await api("/api/branch-sync");
+    if (payload.root !== state.repo.root) return;
+    const syncByName = new Map(payload.branches.map((branch) => [branch.name, branch.originSync]));
+    state.repo.branchDetails = state.repo.branchDetails.map((branch) => ({
+      ...branch,
+      originSync: syncByName.get(branch.name) || branch.originSync
+    }));
+    if (!els.palette.classList.contains("hidden")) renderPalette();
+  } catch (error) {
+    showError(error);
+  } finally {
+    state.paletteSyncLoading = false;
+  }
+}
 
 function mountToolbarIcons() {
   mountIcon(els.expandAllButton, "expandAll");
@@ -176,7 +196,7 @@ async function toggleSwapSides() {
   const selectedFile = state.files.find((file) => file.path === state.selectedPath);
   renderFiles();
   if (selectedFile) {
-    const displayStatus = visualStatus(selectedFile.status, state.settings.swapDiffSides);
+    const displayStatus = visualStatus(selectedFile.status, displaySidesAreReversed(state.settings));
     els.diffStatusIcon.textContent = statusGlyph(displayStatus);
     els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
     els.diffStatusIcon.title = statusLabel(displayStatus);
@@ -238,6 +258,40 @@ function syncAutoRefresh() {
   }, 4000);
 }
 
+function branchSync(name) {
+  return state.repo?.branchDetails?.find((branch) => branch.name === name)?.originSync || {
+    status: "missing",
+    remote: `origin/${name}`,
+    ahead: 0,
+    behind: 0
+  };
+}
+
+function renderBranchSync(target, name) {
+  const sync = branchSync(name);
+  let text = "∅";
+  let label = `${name} has no ${sync.remote} branch`;
+  if (sync.status === "synced") {
+    text = "✓";
+    label = `${name} is in sync with ${sync.remote}`;
+  } else if (sync.status === "out-of-sync") {
+    const parts = [];
+    if (sync.ahead) parts.push(`+${sync.ahead}`);
+    if (sync.behind) parts.push(`−${sync.behind}`);
+    text = parts.join(" ");
+    const details = [
+      sync.ahead ? `${sync.ahead} ahead` : "",
+      sync.behind ? `${sync.behind} behind` : ""
+    ].filter(Boolean).join(", ");
+    label = `${name} is ${details} relative to ${sync.remote}`;
+  }
+  target.textContent = text;
+  target.className = `branch-sync branch-sync-${sync.status}`;
+  target.title = `${label} (based on locally known origin refs)`;
+  target.setAttribute("aria-label", label);
+  return label;
+}
+
 function renderRepoBadges() {
   const base = state.settings?.compareBranch || "base";
   const current = state.repo?.currentBranch || "current";
@@ -247,8 +301,10 @@ function renderRepoBadges() {
   els.repoRow.title = state.repo?.root || state.settings?.repoPath || "Choose repository";
   els.currentBranchValue.textContent = current;
   els.diffBranchValue.textContent = base;
-  els.currentBranchRow.title = `Current branch: ${current}`;
-  els.diffBranchRow.title = `Diff branch: ${base}`;
+  const currentSyncLabel = renderBranchSync(els.currentBranchSync, current);
+  const diffSyncLabel = renderBranchSync(els.diffBranchSync, base);
+  els.currentBranchRow.title = `Current branch: ${current}. ${currentSyncLabel}.`;
+  els.diffBranchRow.title = `Diff branch: ${base}. ${diffSyncLabel}.`;
   els.getFromBranchButton.textContent = `Get From ${base}`;
   els.getFromBranchButton.title = `Restore selected files from ${base} into the working tree`;
   els.copyPathButton.disabled = !state.selectedPath;
@@ -338,7 +394,7 @@ async function selectFile(file, options = {}) {
   }
   els.diffTitle.textContent = basename(file.path);
   els.diffSubtitle.textContent = file.path;
-  const displayStatus = visualStatus(file.status, state.settings?.swapDiffSides);
+  const displayStatus = visualStatus(file.status, displaySidesAreReversed(state.settings));
   els.diffStatusIcon.textContent = statusGlyph(displayStatus);
   els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
   els.diffStatusIcon.title = statusLabel(displayStatus);
@@ -525,7 +581,7 @@ function renderDiffCount(changeCount, file) {
   changes.className = "count-total";
   changes.textContent = `${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
   els.diffCount.append(changes);
-  if (file) appendChangeCounts(els.diffCount, file, { swapped: state.settings?.swapDiffSides });
+  if (file) appendChangeCounts(els.diffCount, file, { swapped: displaySidesAreReversed(state.settings) });
 }
 
 async function moveToFileDifference(fileIndex, changeIndex) {

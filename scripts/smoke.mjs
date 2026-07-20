@@ -24,6 +24,15 @@ const repo = await get("/api/repo");
 const diff = await get(`/api/diff?target=${encodeURIComponent(repo.settings.compareBranch)}`);
 if (!repo.currentBranch) throw new Error("missing current branch");
 if (!Array.isArray(repo.branches) || repo.branches.length < 2) throw new Error("missing branches");
+const visibleBranches = [repo.currentBranch, repo.settings.compareBranch]
+  .map((name) => repo.branchDetails.find((branch) => branch.name === name));
+if (visibleBranches.some((branch) => !branch?.originSync || !Number.isInteger(branch.originSync.ahead) || !Number.isInteger(branch.originSync.behind))) {
+  throw new Error("missing branch origin sync metadata");
+}
+const allBranchSync = await get("/api/branch-sync");
+if (allBranchSync.branches.length !== repo.branches.length || allBranchSync.branches.some((branch) => !branch.originSync)) {
+  throw new Error("missing command palette branch sync metadata");
+}
 if (!Array.isArray(diff.files) || diff.files.length < 3) throw new Error("expected fixture diff files");
 if (!diff.files.some((file) => file.path === "web/index.html" && file.localChange)) throw new Error("expected tracked local change marker");
 if (!diff.files.some((file) => file.path === "scratch/local-only.md" && file.localOnly)) throw new Error("expected local-only file marker");
