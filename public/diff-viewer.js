@@ -594,7 +594,7 @@ function span(className, text) {
 
 function cell(className, text, rowType) {
   const div = document.createElement("div");
-  div.className = `${className} ${rowType}`;
+  div.className = `cell ${className} ${rowType}`;
   div.textContent = text;
   return div;
 }
