@@ -103,13 +103,41 @@ const urlReplaceScheduler = createUrlReplaceScheduler({
 
 async function initializeApplication() {
   if (window.location.search.length > 1) {
-    await restoreUrlState(urlHistory.read());
+    const snapshot = urlHistory.read();
+    renderUrlPreview(snapshot);
+    await restoreUrlState(snapshot);
   } else {
     await refreshAll();
     urlHistory.replace(selectUrlState(state));
   }
   urlHistory.start();
   urlStateReady = true;
+}
+
+function renderUrlPreview(snapshot) {
+  const repoPath = snapshot.settings.repoPath;
+  const current = snapshot.currentBranch;
+  const base = snapshot.settings.compareBranch;
+  if (repoPath) {
+    els.repoValue.textContent = basename(repoPath);
+    els.repoRow.title = repoPath;
+  }
+  if (current) {
+    els.currentBranchValue.textContent = current;
+    setBranchSyncLoading(els.currentBranchSync, current);
+  }
+  if (base) {
+    els.diffBranchValue.textContent = base;
+    setBranchSyncLoading(els.diffBranchSync, base);
+    els.getFromBranchButton.textContent = `Get From ${base}`;
+  }
+}
+
+function setBranchSyncLoading(target, branch) {
+  target.textContent = "…";
+  target.className = "branch-sync branch-sync-loading";
+  target.title = `Checking origin status for ${branch}`;
+  target.setAttribute("aria-label", target.title);
 }
 
 function syncUrlState(method = "replace") {
@@ -428,13 +456,12 @@ async function refreshAll(options = {}) {
     }
     applySettings();
     renderRepoBadges();
-    loadVisibleBranchSync();
-    if (!options.skipWorktrees) {
-      await refreshWorktrees();
-      renderRepoBadges();
-    }
     syncAutoRefresh();
-    await refreshDiff(options);
+    const repoChoicesPromise = options.skipWorktrees
+      ? Promise.resolve()
+      : refreshWorktrees().then(renderRepoBadges);
+    await Promise.all([repoChoicesPromise, refreshDiff(options)]);
+    loadVisibleBranchSync();
   } catch (error) {
     showError(error);
   }
