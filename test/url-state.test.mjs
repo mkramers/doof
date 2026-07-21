@@ -15,7 +15,6 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
     settings: {
       repoPath: "/repo with spaces",
       compareBranch: "feature/ui",
-      diffBaseMode: "merge-base",
       fileView: "tree",
       includeLocalChanges: true,
       ignoreWhitespace: false,
@@ -47,13 +46,12 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
 });
 
 test("URL parsing rejects invalid numeric navigation values", () => {
-  const parsed = parseUrlState("?file=README.md&change=-4&scroll=wat&basis=invalid");
+  const parsed = parseUrlState("?file=README.md&change=-4&scroll=wat");
   assert.equal(parsed.currentChangeIndex, -1);
   assert.equal(parsed.diffScrollTop, 0);
   assert.deepEqual(parsed.selectedFilePaths, ["README.md"]);
   assert.deepEqual(parsed.expandedContextBlocks, {});
   assert.deepEqual(parsed.forceLoadedPaths, {});
-  assert.equal(parsed.settings.diffBaseMode, undefined);
 });
 
 test("URL state preserves an explicitly collapsed folder tree", () => {

@@ -14,7 +14,6 @@ export function selectUrlState(state) {
     settings: {
       repoPath: settings.repoPath,
       compareBranch: settings.compareBranch,
-      diffBaseMode: settings.diffBaseMode === "head" ? "head" : "merge-base",
       fileView: settings.fileView,
       includeLocalChanges: settings.includeLocalChanges !== false,
       ignoreWhitespace: Boolean(settings.ignoreWhitespace),
@@ -41,7 +40,6 @@ export function serializeUrlState(snapshot) {
   setString(params, "repo", settings.repoPath);
   setString(params, "head", snapshot.currentBranch);
   setString(params, "base", settings.compareBranch);
-  setString(params, "basis", settings.diffBaseMode);
   setString(params, "file", snapshot.selectedPath);
   setString(params, "view", settings.fileView);
   for (const [param, setting] of booleanSettings) {
@@ -73,8 +71,6 @@ export function parseUrlState(input) {
   const settings = {};
   readString(params, "repo", settings, "repoPath");
   readString(params, "base", settings, "compareBranch");
-  const diffBaseMode = params.get("basis");
-  if (diffBaseMode === "head" || diffBaseMode === "merge-base") settings.diffBaseMode = diffBaseMode;
   readString(params, "view", settings, "fileView");
   for (const [param, setting] of booleanSettings) {
     if (params.has(param)) settings[setting] = params.get(param) === "1";

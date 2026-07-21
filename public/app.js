@@ -62,7 +62,6 @@ configurePalette({
     chooseCurrentBranch: () => openPalette("current"),
     chooseDiffBranch: () => openPalette("diff"),
     toggleLocalChanges,
-    toggleDiffBase,
     toggleSwapSides,
     expandAllFolders,
     collapseAllFolders,
@@ -301,14 +300,6 @@ async function toggleLocalChanges() {
   syncUrlState("replace");
 }
 
-async function toggleDiffBase() {
-  const diffBaseMode = state.settings.diffBaseMode === "head" ? "merge-base" : "head";
-  actions.patchSettings({ diffBaseMode });
-  await patchSettings({ diffBaseMode });
-  await refreshAll();
-  syncUrlState("replace");
-}
-
 async function toggleSwapSides() {
   const swapDiffSides = !state.settings.swapDiffSides;
   actions.patchSettings({ swapDiffSides });
@@ -492,8 +483,7 @@ async function refreshDiff(options = {}) {
     const diff = await diffService.list(state.settings.compareBranch);
     const nextFilesSignature = fileListSignature(diff.files);
     const filesChanged = nextFilesSignature !== state.filesSignature;
-    actions.setFiles(diff.files, nextFilesSignature, diff.comparison);
-    renderComparison();
+    actions.setFiles(diff.files, nextFilesSignature);
     renderGlobalDiffCount();
     if (state.settings.fileView === "tree" && (options.expandAllFiles || !Array.isArray(state.settings.expandedPaths))) {
       const expandedPaths = allFolderPaths();
@@ -758,27 +748,6 @@ function renderGlobalDiffCount() {
   els.diffTotal.title = `${state.files.length} changed ${state.files.length === 1 ? "file" : "files"} in the entire diff`;
 }
 
-function renderComparison() {
-  const comparison = state.comparison;
-  const current = state.repo?.currentBranch || "CURRENT";
-  const target = state.settings?.compareBranch || "DIFF";
-  if (!comparison) {
-    els.diffBaseButton.textContent = state.settings?.diffBaseMode === "head" ? "DIFF HEAD" : "Merge base";
-    els.diffBaseButton.title = "Choose whether to compare against the DIFF branch head or the branches' common ancestor";
-    return;
-  }
-  const modeLabel = comparison.mode === "merge-base" ? "Merge base" : "DIFF HEAD";
-  els.diffBaseButton.textContent = `${modeLabel} · C+${comparison.currentAhead} D+${comparison.targetAhead}`;
-  const diverged = comparison.currentAhead > 0 && comparison.targetAhead > 0;
-  els.diffBaseButton.classList.toggle("diverged", diverged);
-  els.diffBaseButton.classList.toggle("active", comparison.mode === "merge-base");
-  const relation = `${current} is ${comparison.currentAhead} commit${comparison.currentAhead === 1 ? "" : "s"} beyond the common ancestor; ${target} is ${comparison.targetAhead} commit${comparison.targetAhead === 1 ? "" : "s"} beyond it.`;
-  const fallback = comparison.requestedMode === "merge-base" && comparison.mode !== "merge-base"
-    ? " No common ancestor was found, so DIFF HEAD is being used."
-    : "";
-  els.diffBaseButton.title = `${relation}${diverged ? " The branches have diverged." : ""}${fallback} Click to compare against ${comparison.mode === "merge-base" ? "DIFF HEAD" : "the common ancestor"}.`;
-}
-
 async function moveToFileDifference(fileIndex, changeIndex) {
   const files = orderedFiles();
   if (!files.length) return;
@@ -953,7 +922,6 @@ els.expandAllButton.addEventListener("click", expandAllFolders);
 els.collapseAllButton.addEventListener("click", collapseAllFolders);
 els.localChangesButton.addEventListener("click", toggleLocalChanges);
 els.swapSidesButton.addEventListener("click", toggleSwapSides);
-els.diffBaseButton.addEventListener("click", toggleDiffBase);
 els.previousFileButton.addEventListener("click", () => selectAdjacentVisibleFile(-1));
 els.nextFileButton.addEventListener("click", () => selectAdjacentVisibleFile(1));
 els.previousDiffButton.addEventListener("click", () => navigateDifference(-1));

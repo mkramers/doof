@@ -44,10 +44,3 @@ test("branch sync results are ignored after a repository switch", () => {
   });
   assert.equal(store.getState().repo.branchDetails[0].originSync, undefined);
 });
-
-test("diff loading stores branch comparison metadata", () => {
-  const store = createStore(reduceState, createInitialState());
-  const comparison = { mode: "merge-base", currentAhead: 4, targetAhead: 2 };
-  store.dispatch({ type: "files/loaded", files: [], signature: "empty", comparison });
-  assert.deepEqual(store.getState().comparison, comparison);
-});
