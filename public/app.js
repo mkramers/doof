@@ -544,6 +544,7 @@ async function selectFile(file, options = {}) {
   if (!options.quiet) {
     els.diffPanel.className = "diff-panel";
     els.diffPanel.textContent = "Loading...";
+    els.diffHorizontalScrollbars.classList.add("hidden");
   }
   try {
     const diff = await diffService.file({

@@ -979,7 +979,8 @@ body.resizing #resizer {
 }
 
 .diff-panel {
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   flex: 1;
   min-height: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -987,6 +988,50 @@ body.resizing #resizer {
   scrollbar-width: thin;
   scrollbar-color: rgba(142, 150, 162, 0.55) rgba(12, 15, 20, 0.6);
   padding-right: 18px;
+}
+
+.diff-horizontal-scrollbars {
+  position: relative;
+  flex: 0 0 14px;
+  min-width: 0;
+  height: 14px;
+  background: rgba(12, 15, 20, 0.6);
+}
+
+.diff-horizontal-scrollbars.hidden {
+  display: none;
+}
+
+.diff-pane-scrollbar {
+  position: absolute;
+  top: 0;
+  height: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(142, 150, 162, 0.55) rgba(12, 15, 20, 0.6);
+}
+
+.diff-pane-scrollbar.unneeded {
+  visibility: hidden;
+}
+
+.diff-pane-scrollbar > div {
+  height: 1px;
+}
+
+.diff-pane-scrollbar::-webkit-scrollbar {
+  height: 14px;
+}
+
+.diff-pane-scrollbar::-webkit-scrollbar-track {
+  background: rgba(12, 15, 20, 0.6);
+}
+
+.diff-pane-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(142, 150, 162, 0.55);
+  border: 3px solid rgba(12, 15, 20, 0.6);
+  border-radius: 999px;
 }
 
 .diff-panel::-webkit-scrollbar {
@@ -1086,6 +1131,19 @@ body.resizing #resizer {
   border-bottom: 1px solid rgba(255, 255, 255, 0.035);
   overflow: hidden;
   white-space: pre;
+}
+
+.code-content {
+  width: max-content;
+  min-width: 100%;
+}
+
+.cell.left .code-content {
+  transform: translateX(calc(-1 * var(--left-pane-scroll, 0px)));
+}
+
+.cell.right .code-content {
+  transform: translateX(calc(-1 * var(--right-pane-scroll, 0px)));
 }
 
 .line-no {

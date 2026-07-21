@@ -183,7 +183,8 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
 - Working-tree changes included by default, with local/local-only markers.
 - Add, delete, modify, copy, and rename status presentation.
 - Side-by-side full-file diffs with paired modified rows, character-level
-  highlights, lightweight syntax highlighting, and optional Git metadata.
+  highlights, lightweight syntax highlighting, independent horizontal pane
+  scrolling, and optional Git metadata.
 - Difference and file navigation, including arrow keys and toolbar controls.
 - Relative and absolute path copy shortcuts (`Cmd+.` and `Cmd+Shift+.`).
 - Per-hunk restore from the compare branch.

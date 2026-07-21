@@ -176,9 +176,53 @@ export function renderDiff(rows, file) {
   els.diffPanel.append(grid);
   renderDiffCount(changeBlocks.length, file);
   requestAnimationFrame(() => {
+    updateHorizontalScrollbars();
     positionHunkClearButtons();
     renderDiffOverview();
   });
+}
+
+function updateHorizontalScrollbars() {
+  const grid = els.diffPanel.querySelector(".diff-grid");
+  if (!grid) {
+    hideHorizontalScrollbars();
+    return;
+  }
+  els.diffHorizontalScrollbars.classList.remove("hidden");
+  const containerRect = els.diffHorizontalScrollbars.getBoundingClientRect();
+  const panes = [
+    { side: "left", scrollbar: els.leftDiffScrollbar },
+    { side: "right", scrollbar: els.rightDiffScrollbar }
+  ];
+  let anyOverflow = false;
+  panes.forEach(({ side, scrollbar }) => {
+    const cells = [...grid.querySelectorAll(`.cell.${side}`)];
+    const firstCell = cells[0];
+    if (!firstCell) {
+      scrollbar.classList.add("unneeded");
+      return;
+    }
+    const cellRect = firstCell.getBoundingClientRect();
+    scrollbar.style.left = `${cellRect.left - containerRect.left}px`;
+    scrollbar.style.width = `${cellRect.width}px`;
+    const overflow = Math.max(0, ...cells.map((cell) => {
+      const content = cell.querySelector(".code-content");
+      return content ? content.scrollWidth - content.clientWidth : 0;
+    }));
+    const needed = overflow > 1;
+    anyOverflow ||= needed;
+    scrollbar.classList.toggle("unneeded", !needed);
+    scrollbar.firstElementChild.style.width = `${scrollbar.clientWidth + overflow}px`;
+    scrollbar.scrollLeft = Math.min(scrollbar.scrollLeft, overflow);
+    grid.style.setProperty(`--${side}-pane-scroll`, `${scrollbar.scrollLeft}px`);
+  });
+  els.diffHorizontalScrollbars.classList.toggle("hidden", !anyOverflow);
+}
+
+function hideHorizontalScrollbars() {
+  els.diffHorizontalScrollbars.classList.add("hidden");
+  els.leftDiffScrollbar.scrollLeft = 0;
+  els.rightDiffScrollbar.scrollLeft = 0;
 }
 
 function positionHunkClearButtons() {
@@ -331,6 +375,7 @@ export function renderDiffNotice({ title, message, actionLabel, onAction, file }
   els.diffPanel.replaceChildren();
   els.diffPanel.className = "diff-panel empty";
   els.diffOverview.classList.add("hidden");
+  hideHorizontalScrollbars();
 
   const notice = document.createElement("div");
   notice.className = "diff-notice";
@@ -362,6 +407,7 @@ export function clearDiff(renderRepoBadges) {
   els.diffPanel.className = "diff-panel empty";
   els.diffPanel.innerHTML = `<div class="empty-state">No file selected</div>`;
   els.diffOverview.classList.add("hidden");
+  hideHorizontalScrollbars();
 }
 
 function renderDiffCount(changeCount, file) {
@@ -406,6 +452,7 @@ export function showError(error) {
   els.diffPanel.innerHTML = `<pre class="error"></pre>`;
   els.diffPanel.querySelector(".error").textContent = error.message;
   els.diffOverview.classList.add("hidden");
+  hideHorizontalScrollbars();
 }
 
 function escapeHtml(text) {
@@ -602,6 +649,19 @@ function cell(className, text, rowType) {
 function codeCell(className, html, rowType) {
   const div = document.createElement("div");
   div.className = `${className} ${rowType}`;
-  div.innerHTML = html || "";
+  const content = document.createElement("div");
+  content.className = "code-content";
+  content.innerHTML = html || "";
+  div.append(content);
   return div;
 }
+
+els.leftDiffScrollbar.addEventListener("scroll", () => {
+  els.diffPanel.querySelector(".diff-grid")?.style.setProperty("--left-pane-scroll", `${els.leftDiffScrollbar.scrollLeft}px`);
+});
+
+els.rightDiffScrollbar.addEventListener("scroll", () => {
+  els.diffPanel.querySelector(".diff-grid")?.style.setProperty("--right-pane-scroll", `${els.rightDiffScrollbar.scrollLeft}px`);
+});
+
+window.addEventListener("resize", updateHorizontalScrollbars);
