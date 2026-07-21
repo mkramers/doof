@@ -1071,6 +1071,7 @@ body.resizing #resizer {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 64px minmax(0, 1fr);
   min-width: 780px;
+  padding-bottom: 96px;
   position: relative;
 }
 
