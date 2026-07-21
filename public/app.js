@@ -312,6 +312,7 @@ async function toggleSwapSides() {
     els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
     els.diffStatusIcon.title = statusLabel(displayStatus);
   }
+  renderGlobalDiffCount();
   renderDiff(state.diffRows, selectedFile);
   await patchSettings({ swapDiffSides });
   syncUrlState("replace");
@@ -483,6 +484,7 @@ async function refreshDiff(options = {}) {
     const nextFilesSignature = fileListSignature(diff.files);
     const filesChanged = nextFilesSignature !== state.filesSignature;
     actions.setFiles(diff.files, nextFilesSignature);
+    renderGlobalDiffCount();
     if (state.settings.fileView === "tree" && (options.expandAllFiles || !Array.isArray(state.settings.expandedPaths))) {
       const expandedPaths = allFolderPaths();
       actions.patchSettings({ expandedPaths });
@@ -731,6 +733,19 @@ function renderDiffCount(changeCount, file) {
   changes.textContent = `${changeCount} ${changeCount === 1 ? "change" : "changes"}`;
   els.diffCount.append(changes);
   if (file) appendChangeCounts(els.diffCount, file, { swapped: displaySidesAreReversed(state.settings) });
+}
+
+function renderGlobalDiffCount() {
+  const totals = state.files.reduce((result, file) => ({
+    added: result.added + (Number.isFinite(file.added) ? file.added : 0),
+    deleted: result.deleted + (Number.isFinite(file.deleted) ? file.deleted : 0)
+  }), { added: 0, deleted: 0 });
+  const count = document.createElement("span");
+  count.className = "count-total";
+  count.textContent = `${state.files.length} ${state.files.length === 1 ? "file" : "files"}`;
+  els.diffTotal.replaceChildren(count);
+  appendChangeCounts(els.diffTotal, totals, { swapped: displaySidesAreReversed(state.settings) });
+  els.diffTotal.title = `${state.files.length} changed ${state.files.length === 1 ? "file" : "files"} in the entire diff`;
 }
 
 async function moveToFileDifference(fileIndex, changeIndex) {

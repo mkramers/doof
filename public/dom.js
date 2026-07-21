@@ -35,6 +35,7 @@ export const els = {
   diffTitle: document.querySelector("#diffTitle"),
   diffSubtitle: document.querySelector("#diffSubtitle"),
   diffStatusIcon: document.querySelector("#diffStatusIcon"),
+  diffTotal: document.querySelector("#diffTotal"),
   diffCount: document.querySelector("#diffCount"),
   diffPanel: document.querySelector("#diffPanel"),
   diffOverview: document.querySelector("#diffOverview"),
