@@ -95,6 +95,13 @@ export function parseUrlState(input) {
   };
 }
 
+export function settingsPatchFromUrl(snapshot, currentSettings = {}) {
+  const desired = { ...(snapshot.settings || {}), selectedPath: snapshot.selectedPath };
+  return Object.fromEntries(Object.entries(desired).filter(([key, value]) => (
+    value !== undefined && !valuesEqual(value, currentSettings[key])
+  )));
+}
+
 export function createUrlHistoryController({ windowObject, onNavigate }) {
   let listening = false;
   const handlePopState = () => onNavigate(parseUrlState(windowObject.location.href));
@@ -182,4 +189,9 @@ function parseObject(value) {
   } catch {
     return {};
   }
+}
+
+function valuesEqual(left, right) {
+  if (Array.isArray(left) || Array.isArray(right)) return JSON.stringify(left) === JSON.stringify(right);
+  return left === right;
 }

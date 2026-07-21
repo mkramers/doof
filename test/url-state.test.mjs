@@ -5,7 +5,8 @@ import {
   createUrlReplaceScheduler,
   parseUrlState,
   selectUrlState,
-  serializeUrlState
+  serializeUrlState,
+  settingsPatchFromUrl
 } from "../public/url-state.js";
 
 test("URL state round-trips navigation, options, folders, and scroll", () => {
@@ -107,4 +108,23 @@ test("replace scheduler coalesces high-frequency state changes", () => {
   assert.deepEqual(replacements, []);
   scheduled();
   assert.deepEqual(replacements, [{ diffScrollTop: 20 }]);
+});
+
+test("URL restoration patches only settings that actually changed", () => {
+  const snapshot = {
+    settings: {
+      repoPath: "/repo",
+      compareBranch: "main",
+      expandedPaths: ["src"],
+      swapDiffSides: false
+    },
+    selectedPath: "src/app.py"
+  };
+  assert.deepEqual(settingsPatchFromUrl(snapshot, {
+    repoPath: "/repo",
+    compareBranch: "main",
+    expandedPaths: ["src"],
+    swapDiffSides: false,
+    selectedPath: "old.py"
+  }), { selectedPath: "src/app.py" });
 });

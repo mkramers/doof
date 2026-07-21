@@ -34,7 +34,12 @@ import {
 import { applySettings, patchSettings } from "./settings.js";
 import { diffService, repositoryService, settingsService } from "./services.js";
 import { actions, selectors, state } from "./state.js";
-import { createUrlHistoryController, createUrlReplaceScheduler, selectUrlState } from "./url-state.js";
+import {
+  createUrlHistoryController,
+  createUrlReplaceScheduler,
+  selectUrlState,
+  settingsPatchFromUrl
+} from "./url-state.js";
 
 configureFileList({
   patchSettings,
@@ -123,15 +128,23 @@ async function restoreUrlState(snapshot) {
   urlReplaceScheduler.cancel();
   applyingUrlState = true;
   try {
-    const { repoPath, ...settingsPatch } = snapshot.settings;
-    if (repoPath) await settingsService.patch({ repoPath });
-    await settingsService.patch({ ...settingsPatch, selectedPath: snapshot.selectedPath });
-    const repo = await repositoryService.current();
+    let repo = await repositoryService.current();
+    const initialPatch = settingsPatchFromUrl(snapshot, repo.settings);
+    if (initialPatch.repoPath) {
+      await settingsService.patch({ repoPath: initialPatch.repoPath });
+      repo = await repositoryService.current();
+    }
     if (snapshot.currentBranch && snapshot.currentBranch !== repo.currentBranch) {
-      await repositoryService.checkout(snapshot.currentBranch);
+      repo = await repositoryService.checkout(snapshot.currentBranch);
+    }
+    const settingsPatch = settingsPatchFromUrl(snapshot, repo.settings);
+    delete settingsPatch.repoPath;
+    if (Object.keys(settingsPatch).length) {
+      const settings = await settingsService.patch(settingsPatch);
+      repo = { ...repo, settings };
     }
     if (generation !== urlRestoreGeneration) return;
-    await refreshAll({ navigationState: snapshot });
+    await refreshAll({ navigationState: snapshot, repo });
   } catch (error) {
     showError(error);
   } finally {
@@ -376,7 +389,7 @@ function renderRepoBadges() {
 
 async function refreshAll(options = {}) {
   try {
-    const repo = await repositoryService.current();
+    const repo = options.repo || await repositoryService.current();
     actions.hydrate(repo);
     if (options.navigationState) {
       actions.setSelection({
