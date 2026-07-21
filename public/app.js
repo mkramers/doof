@@ -483,8 +483,10 @@ async function refreshDiff(options = {}) {
     const nextFilesSignature = fileListSignature(diff.files);
     const filesChanged = nextFilesSignature !== state.filesSignature;
     actions.setFiles(diff.files, nextFilesSignature);
-    if (state.settings.fileView === "tree" && !Array.isArray(state.settings.expandedPaths)) {
-      actions.patchSettings({ expandedPaths: allFolderPaths() });
+    if (state.settings.fileView === "tree" && (options.expandAllFiles || !Array.isArray(state.settings.expandedPaths))) {
+      const expandedPaths = allFolderPaths();
+      actions.patchSettings({ expandedPaths });
+      if (options.expandAllFiles) patchSettings({ expandedPaths }).catch(showError);
     }
     if (filesChanged || !options.quiet) renderFiles();
     const selected = state.files.find((file) => file.path === state.selectedPath);
@@ -794,7 +796,7 @@ async function switchRepo(repoPath) {
 async function diffAgainst(branch) {
   await patchSettings({ compareBranch: branch });
   closePalette();
-  await refreshAll();
+  await refreshAll({ expandAllFiles: true });
   syncUrlState("push");
 }
 
@@ -802,7 +804,7 @@ async function checkoutBranch(branch) {
   closePalette();
   try {
     const repo = await repositoryService.checkout(branch);
-    await refreshAll({ repo });
+    await refreshAll({ repo, expandAllFiles: true });
     syncUrlState("push");
   } catch (error) {
     showError(error);
