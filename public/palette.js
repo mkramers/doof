@@ -164,6 +164,7 @@ function commandDefinitions() {
     { id: "chooseDiffBranch", label: "Choose diff branch", meta: "DIFF", keywords: "compare branch", run: callbacks.commands.chooseDiffBranch },
     { id: "toggleLocalChanges", label: settings.includeLocalChanges === false ? "Include local changes" : "Exclude local changes", meta: "Local", keywords: "working tree toggle", run: callbacks.commands.toggleLocalChanges },
     { id: "toggleSwapSides", label: settings.swapDiffSides ? "Unswap diff direction" : "Swap diff direction", meta: "Toolbar", keywords: "invert left right", run: callbacks.commands.toggleSwapSides },
+    { id: "toggleDiffBase", label: settings.diffBaseMode === "head" ? "Compare from common ancestor" : "Compare from DIFF branch HEAD", meta: "Diff base", keywords: "merge base fork point divergence branch head", run: callbacks.commands.toggleDiffBase },
     { id: "expandAllFolders", label: "Expand all folders", meta: "File tree", keywords: "tree open", run: callbacks.commands.expandAllFolders },
     { id: "collapseAllFolders", label: "Collapse all folders", meta: "File tree", keywords: "tree close", run: callbacks.commands.collapseAllFolders },
     { id: "treeView", label: "Show tree view", meta: "File list", keywords: "folders nested", run: callbacks.commands.treeView },

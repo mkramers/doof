@@ -6,6 +6,7 @@ export function createInitialState(overrides = {}) {
     worktrees: [],
     files: [],
     filesSignature: "",
+    comparison: null,
     visibleFiles: [],
     selectedPath: null,
     selectedFilePaths: [],
@@ -57,7 +58,7 @@ export function reduceState(current, action) {
     case "repos/loaded":
       return { ...current, repos: action.repos };
     case "files/loaded":
-      return { ...current, files: action.files, filesSignature: action.signature };
+      return { ...current, files: action.files, filesSignature: action.signature, comparison: action.comparison || null };
     case "files/visible-set":
       return { ...current, visibleFiles: action.files };
     case "selection/set":
@@ -131,7 +132,7 @@ export const actions = {
   patchSettings: (patch) => store.dispatch({ type: "settings/patched", patch }),
   loadBranchSync: (root, branches) => store.dispatch({ type: "repo/branch-sync-loaded", root, branches }),
   setRepos: (repos) => store.dispatch({ type: "repos/loaded", repos }),
-  setFiles: (files, signature) => store.dispatch({ type: "files/loaded", files, signature }),
+  setFiles: (files, signature, comparison) => store.dispatch({ type: "files/loaded", files, signature, comparison }),
   setVisibleFiles: (files) => store.dispatch({ type: "files/visible-set", files }),
   setSelection: ({ path, paths } = {}) => store.dispatch({ type: "selection/set", path, paths }),
   setRenderedDiff: (rows, changeBlocks, signature) => store.dispatch({ type: "diff/rendered", rows, changeBlocks, signature }),

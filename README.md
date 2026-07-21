@@ -176,6 +176,9 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
 - URL-driven repository, branch, file, option, context, selected-change, and
   diff-scroll state with Back/Forward restoration.
 - Origin sync status for visible branches and branch palette entries.
+- Visible whole-diff file and line totals.
+- Branch divergence counts with merge-base (GitHub PR-style) and compare-branch
+  HEAD diff modes.
 - Repository, current branch, and compare branch selectors.
 - Branch checkout with Git worktree awareness.
 - Tree and flat changed-file views with persisted folder expansion.

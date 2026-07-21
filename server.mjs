@@ -22,6 +22,7 @@ const defaultSettings = {
     { label: "ml-serve", path: altisRepoPath }
   ],
   compareBranch: "main",
+  diffBaseMode: "merge-base",
   fileView: "tree",
   selectedPath: null,
   expandedPaths: null,
@@ -80,6 +81,21 @@ function diffIgnoreArgs(settings) {
     settings.ignoreLineEndings ? "--ignore-cr-at-eol" : null,
     settings.ignoreBlankLines ? "--ignore-blank-lines" : null
   ].filter(Boolean);
+}
+
+async function resolveComparison(repoPath, target, requestedMode) {
+  const mergeBase = await gitOrNull(["merge-base", target, "HEAD"], repoPath);
+  const counts = await gitOrNull(["rev-list", "--left-right", "--count", `${target}...HEAD`], repoPath);
+  const [targetAhead, currentAhead] = counts ? counts.trim().split(/\s+/).map(Number) : [0, 0];
+  const mode = requestedMode === "head" || !mergeBase ? "head" : "merge-base";
+  return {
+    mode,
+    requestedMode: requestedMode === "head" ? "head" : "merge-base",
+    baseRef: mode === "merge-base" ? mergeBase : target,
+    mergeBase,
+    currentAhead,
+    targetAhead
+  };
 }
 
 function git(args, cwd) {
@@ -543,12 +559,14 @@ async function routeApi(req, res, pathname) {
     const target = url.searchParams.get("target") || settings.compareBranch;
     const includeLocalChanges = settings.includeLocalChanges !== false;
     const ignoreArgs = diffIgnoreArgs(settings);
+    const comparison = await resolveComparison(settings.repoPath, target, settings.diffBaseMode);
+    const committedDiffBase = `${comparison.baseRef}..HEAD`;
     const [branchNameStatus, branchNumstat, localStatus, fullNameStatus, fullNumstat] = await Promise.all([
-      git(["diff", "--name-status", "-M", ...ignoreArgs, `${target}..HEAD`], settings.repoPath),
-      git(["diff", "--numstat", "-M", ...ignoreArgs, `${target}..HEAD`], settings.repoPath),
+      git(["diff", "--name-status", "-M", ...ignoreArgs, committedDiffBase], settings.repoPath),
+      git(["diff", "--numstat", "-M", ...ignoreArgs, committedDiffBase], settings.repoPath),
       includeLocalChanges ? git(["status", "--porcelain=v1", "--untracked-files=all", "-z"], settings.repoPath) : Promise.resolve(""),
-      includeLocalChanges ? git(["diff", "--name-status", "-M", ...ignoreArgs, target], settings.repoPath) : Promise.resolve(""),
-      includeLocalChanges ? git(["diff", "--numstat", "-M", ...ignoreArgs, target], settings.repoPath) : Promise.resolve("")
+      includeLocalChanges ? git(["diff", "--name-status", "-M", ...ignoreArgs, comparison.baseRef], settings.repoPath) : Promise.resolve(""),
+      includeLocalChanges ? git(["diff", "--numstat", "-M", ...ignoreArgs, comparison.baseRef], settings.repoPath) : Promise.resolve("")
     ]);
     const files = mergeDiffFiles({
       branchNameStatus,
@@ -563,7 +581,7 @@ async function routeApi(req, res, pathname) {
         file.added = await workingTreeLineCount(settings.repoPath, file.path);
       }
     }));
-    return json(res, 200, { target, includeLocalChanges, files });
+    return json(res, 200, { target, includeLocalChanges, comparison, files });
   }
   if (pathname === "/api/file-diff" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);
@@ -574,7 +592,8 @@ async function routeApi(req, res, pathname) {
     const includeLocalChanges = settings.includeLocalChanges !== false;
     if (!filePath) return json(res, 422, { error: "path is required" });
     const pathspec = oldPath ? [oldPath, filePath] : [filePath];
-    const diffBase = includeLocalChanges ? target : `${target}..HEAD`;
+    const comparison = await resolveComparison(settings.repoPath, target, settings.diffBaseMode);
+    const diffBase = includeLocalChanges ? comparison.baseRef : `${comparison.baseRef}..HEAD`;
     const ignoreArgs = diffIgnoreArgs(settings);
     const localFiles = includeLocalChanges
       ? parsePorcelainStatus(await git(["status", "--porcelain=v1", "--untracked-files=all", "-z", "--", filePath], settings.repoPath))
@@ -596,7 +615,7 @@ async function routeApi(req, res, pathname) {
       return json(res, 200, { target, path: filePath, oldPath, binary: true, rows: [] });
     }
     const [leftLines, rightLines] = await Promise.all([
-      blobLineCount(settings.repoPath, target, oldPath || filePath),
+      blobLineCount(settings.repoPath, comparison.baseRef, oldPath || filePath),
       includeLocalChanges ? workingTreeLineCount(settings.repoPath, filePath) : blobLineCount(settings.repoPath, "HEAD", filePath)
     ]);
     const lineCount = Math.max(leftLines, rightLines);

@@ -590,6 +590,11 @@ body.resizing #resizer {
   color: var(--text);
 }
 
+.diff-toggle.diverged {
+  border-color: rgba(228, 196, 104, 0.7);
+  color: #e4c468;
+}
+
 .diff-toggle:disabled {
   cursor: default;
   opacity: 0.55;
