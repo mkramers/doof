@@ -207,7 +207,10 @@ function updateHorizontalScrollbars() {
     scrollbar.style.width = `${cellRect.width}px`;
     const overflow = Math.max(0, ...cells.map((cell) => {
       const content = cell.querySelector(".code-content");
-      return content ? content.scrollWidth - content.clientWidth : 0;
+      if (!content) return 0;
+      const style = getComputedStyle(cell);
+      const visibleWidth = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      return content.scrollWidth - visibleWidth;
     }));
     const needed = overflow > 1;
     anyOverflow ||= needed;
