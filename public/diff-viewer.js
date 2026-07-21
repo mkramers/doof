@@ -41,7 +41,8 @@ export function positionDiffOverview() {
   els.diffOverview.classList.remove("hidden");
   els.diffOverview.style.top = `${rect.top}px`;
   els.diffOverview.style.height = `${overviewHeight}px`;
-  els.diffOverview.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`;
+  const scrollbarWidth = Math.max(14, els.diffPanel.offsetWidth - els.diffPanel.clientWidth);
+  els.diffOverview.style.right = `${Math.max(0, window.innerWidth - rect.right + scrollbarWidth)}px`;
   updateOverviewViewport();
 }
 
