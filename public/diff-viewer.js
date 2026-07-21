@@ -379,10 +379,17 @@ export function setCurrentChange(changeIndex, options = {}) {
   actions.setCurrentChange(Math.max(0, Math.min(state.diffChangeBlocks.length - 1, normalizedIndex)));
   const marker = els.diffPanel.querySelector(".selected-change-block");
   const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${state.currentChangeIndex}"]`)];
-  positionSelectedChangeBlock(marker, cells);
+  const block = state.diffChangeBlocks[state.currentChangeIndex];
+  positionSelectedChangeBlock(marker, selectionOutlineCells(cells, block?.type));
   if (cells[0] && options.scroll !== false) scrollDiffPanelTo(cells[0]);
   if (options.notify !== false) callbacks.currentChangeChanged(state.currentChangeIndex);
   return true;
+}
+
+function selectionOutlineCells(cells, type) {
+  if (type === "add") return cells.filter((cell) => cell.classList.contains("right") || cell.classList.contains("right-no"));
+  if (type === "delete") return cells.filter((cell) => cell.classList.contains("left") || cell.classList.contains("left-no"));
+  return cells;
 }
 
 function positionSelectedChangeBlock(marker, cells) {
