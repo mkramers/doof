@@ -24,8 +24,9 @@ const repo = await get("/api/repo");
 const diff = await get(`/api/diff?target=${encodeURIComponent(repo.settings.compareBranch)}`);
 if (!repo.currentBranch) throw new Error("missing current branch");
 if (!Array.isArray(repo.branches) || repo.branches.length < 2) throw new Error("missing branches");
+const visibleBranchSync = await get(`/api/branch-sync?branch=${encodeURIComponent(repo.currentBranch)}&branch=${encodeURIComponent(repo.settings.compareBranch)}`);
 const visibleBranches = [repo.currentBranch, repo.settings.compareBranch]
-  .map((name) => repo.branchDetails.find((branch) => branch.name === name));
+  .map((name) => visibleBranchSync.branches.find((branch) => branch.name === name));
 if (visibleBranches.some((branch) => !branch?.originSync || !Number.isInteger(branch.originSync.ahead) || !Number.isInteger(branch.originSync.behind))) {
   throw new Error("missing branch origin sync metadata");
 }

@@ -10,7 +10,11 @@ export const settingsService = {
 export const repositoryService = {
   current: () => api("/api/repo"),
   list: () => api("/api/repos"),
-  branchSync: () => api("/api/branch-sync"),
+  branchSync(branches = []) {
+    const query = new URLSearchParams();
+    branches.forEach((branch) => query.append("branch", branch));
+    return api(`/api/branch-sync${query.size ? `?${query}` : ""}`);
+  },
   checkout: (branch) => api("/api/checkout", {
     method: "POST",
     body: JSON.stringify({ branch })

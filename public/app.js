@@ -167,6 +167,18 @@ async function loadPaletteBranchSync() {
   }
 }
 
+async function loadVisibleBranchSync() {
+  if (!state.repo || !state.settings) return;
+  const branches = [...new Set([state.repo.currentBranch, state.settings.compareBranch].filter(Boolean))];
+  try {
+    const payload = await repositoryService.branchSync(branches);
+    actions.loadBranchSync(payload.root, payload.branches);
+    if (payload.root === state.repo?.root) renderRepoBadges();
+  } catch {
+    // Repository metadata and diffs remain usable when sync inspection fails.
+  }
+}
+
 function mountToolbarIcons() {
   mountIcon(els.expandAllButton, "expandAll");
   mountIcon(els.collapseAllButton, "collapseAll");
@@ -336,22 +348,24 @@ function syncAutoRefresh() {
 }
 
 function branchSync(name) {
-  return state.repo?.branchDetails?.find((branch) => branch.name === name)?.originSync || {
-    status: "missing",
-    remote: `origin/${name}`,
-    ahead: 0,
-    behind: 0
-  };
+  return state.repo?.branchDetails?.find((branch) => branch.name === name)?.originSync || null;
 }
 
 function renderBranchSync(target, name) {
   const sync = branchSync(name);
-  let text = "∅";
-  let label = `${name} has no ${sync.remote} branch`;
-  if (sync.status === "synced") {
+  let text = "…";
+  let status = "loading";
+  let label = `Checking origin status for ${name}`;
+  if (sync?.status === "synced") {
     text = "✓";
+    status = sync.status;
     label = `${name} is in sync with ${sync.remote}`;
-  } else if (sync.status === "out-of-sync") {
+  } else if (sync?.status === "missing") {
+    text = "∅";
+    status = sync.status;
+    label = `${name} has no ${sync.remote} branch`;
+  } else if (sync?.status === "out-of-sync") {
+    status = sync.status;
     const parts = [];
     if (sync.ahead) parts.push(`+${sync.ahead}`);
     if (sync.behind) parts.push(`−${sync.behind}`);
@@ -363,7 +377,7 @@ function renderBranchSync(target, name) {
     label = `${name} is ${details} relative to ${sync.remote}`;
   }
   target.textContent = text;
-  target.className = `branch-sync branch-sync-${sync.status}`;
+  target.className = `branch-sync branch-sync-${status}`;
   target.title = `${label} (based on locally known origin refs)`;
   target.setAttribute("aria-label", label);
   return label;
@@ -414,6 +428,7 @@ async function refreshAll(options = {}) {
     }
     applySettings();
     renderRepoBadges();
+    loadVisibleBranchSync();
     if (!options.skipWorktrees) {
       await refreshWorktrees();
       renderRepoBadges();
@@ -759,8 +774,8 @@ async function diffAgainst(branch) {
 async function checkoutBranch(branch) {
   closePalette();
   try {
-    await repositoryService.checkout(branch);
-    await refreshAll();
+    const repo = await repositoryService.checkout(branch);
+    await refreshAll({ repo });
     syncUrlState("push");
   } catch (error) {
     showError(error);

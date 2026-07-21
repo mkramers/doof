@@ -404,7 +404,7 @@ function parseUnifiedDiff(diffText) {
   return pairChangedLines(rows);
 }
 
-async function repoInfo(repoPath, syncBranches = []) {
+async function repoInfo(repoPath, syncBranches = null) {
   const [root, current, branchesRaw] = await Promise.all([
     git(["rev-parse", "--show-toplevel"], repoPath),
     git(["branch", "--show-current"], repoPath),
@@ -416,7 +416,7 @@ async function repoInfo(repoPath, syncBranches = []) {
         return { name, updatedAt, isCurrent: name === current };
       })
     : [];
-  const visibleBranches = syncBranches === true ? null : new Set([current, ...syncBranches]);
+  const visibleBranches = syncBranches === true ? null : new Set(syncBranches || []);
   const branchDetails = await Promise.all(localBranchDetails.map(async (branch) => {
     if (visibleBranches && !visibleBranches.has(branch.name)) return branch;
     const remote = `origin/${branch.name}`;
@@ -469,11 +469,13 @@ async function routeApi(req, res, pathname) {
     return json(res, 200, next);
   }
   if (pathname === "/api/repo" && req.method === "GET") {
-    const info = await repoInfo(settings.repoPath, [settings.compareBranch]);
+    const info = await repoInfo(settings.repoPath);
     return json(res, 200, { ...info, settings });
   }
   if (pathname === "/api/branch-sync" && req.method === "GET") {
-    const info = await repoInfo(settings.repoPath, true);
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const branches = url.searchParams.getAll("branch").filter(Boolean);
+    const info = await repoInfo(settings.repoPath, branches.length ? branches : true);
     return json(res, 200, {
       root: info.root,
       branches: info.branchDetails.map(({ name, originSync }) => ({ name, originSync }))
@@ -506,10 +508,10 @@ async function routeApi(req, res, pathname) {
         expandedPaths: null
       };
       await saveSettings(nextSettings);
-      return json(res, 200, { ...(await repoInfo(existing.path, [nextSettings.compareBranch])), settings: nextSettings, switchedWorktree: true });
+      return json(res, 200, { ...(await repoInfo(existing.path)), settings: nextSettings, switchedWorktree: true });
     }
     await git(["checkout", branch], settings.repoPath);
-    return json(res, 200, { ...(await repoInfo(settings.repoPath, [settings.compareBranch])), settings });
+    return json(res, 200, { ...(await repoInfo(settings.repoPath)), settings });
   }
   if (pathname === "/api/get-from-branch" && req.method === "POST") {
     const { paths } = await readBody(req);
