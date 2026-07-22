@@ -514,6 +514,225 @@ body.resizing #resizer {
   overflow: visible;
 }
 
+.commit-graph-panel {
+  flex: 0 0 min(36vh, 320px);
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: #15181e;
+}
+
+.commit-graph-panel.hidden {
+  display: none;
+}
+
+.commit-graph-header {
+  min-height: 42px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.comparison-endpoints {
+  min-width: 180px;
+  max-width: 340px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.comparison-endpoints strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.commit-graph-macros {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+  overflow-x: auto;
+}
+
+.commit-graph-macros button,
+.commit-pin {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #20242b;
+  color: #cbd0d8;
+  cursor: pointer;
+}
+
+.commit-graph-macros button {
+  min-height: 27px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.commit-graph-macros button:hover,
+.commit-pin:hover {
+  background: #314052;
+  color: var(--text);
+}
+
+.commit-graph-macros button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.commit-graph-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.commit-graph-content {
+  position: relative;
+  min-width: 680px;
+}
+
+.commit-graph-svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.commit-graph-svg path {
+  fill: none;
+  stroke-width: 2;
+  opacity: 0.72;
+}
+
+.commit-row {
+  position: relative;
+  height: 34px;
+  padding-right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  cursor: pointer;
+  outline: none;
+}
+
+.commit-row:hover,
+.commit-row:focus-visible,
+.commit-row.endpoint-selected {
+  background: rgba(80, 102, 132, 0.22);
+}
+
+.commit-row.merge-base-row {
+  border-bottom-color: rgba(228, 196, 104, 0.3);
+}
+
+.commit-row-disabled {
+  cursor: default;
+}
+
+.commit-node {
+  position: absolute;
+  top: 12px;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border: 2px solid;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.working-node {
+  border-color: #fbbf24;
+  background: #fbbf24;
+  border-radius: 3px;
+}
+
+.commit-subject {
+  min-width: 120px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.commit-decorations {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.commit-decoration {
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 1px 5px;
+  font-size: 9px;
+  font-weight: 760;
+}
+
+.decoration-current {
+  color: #c4b5fd;
+  border-color: rgba(167, 139, 250, 0.65);
+}
+
+.decoration-diff {
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.65);
+}
+
+.decoration-base {
+  color: #f5d783;
+  border-color: rgba(228, 196, 104, 0.55);
+}
+
+.commit-meta {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.commit-pins {
+  display: inline-flex;
+  gap: 3px;
+  opacity: 0;
+}
+
+.commit-row:hover .commit-pins,
+.commit-row:focus-within .commit-pins {
+  opacity: 1;
+}
+
+.commit-pin {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 10px;
+  font-weight: 760;
+}
+
+.commit-graph-empty {
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .diff-status-icon {
   width: 24px;
   height: 38px;

@@ -162,6 +162,7 @@ function commandDefinitions() {
     { id: "openRepoMenu", label: "Choose repository", meta: "Repo", keywords: "switch repo worktree", run: callbacks.commands.openRepoMenu },
     { id: "chooseCurrentBranch", label: "Choose current branch", meta: "CURRENT", keywords: "checkout branch", run: callbacks.commands.chooseCurrentBranch },
     { id: "chooseDiffBranch", label: "Choose diff branch", meta: "DIFF", keywords: "compare branch", run: callbacks.commands.chooseDiffBranch },
+    { id: "toggleCommitGraph", label: state.commitGraphOpen ? "Hide commit graph" : "Show commit graph", meta: "History", keywords: "commits revisions range topology", run: callbacks.commands.toggleCommitGraph },
     { id: "toggleLocalChanges", label: settings.includeLocalChanges === false ? "Include local changes" : "Exclude local changes", meta: "Local", keywords: "working tree toggle", run: callbacks.commands.toggleLocalChanges },
     { id: "toggleAutoRefresh", label: settings.autoRefresh ? "Disable auto-refresh" : "Enable auto-refresh", meta: `${settings.autoRefreshSeconds || 4}s`, keywords: "automatic reload interval frequency", run: callbacks.commands.toggleAutoRefresh },
     { id: "toggleSwapSides", label: settings.swapDiffSides ? "Unswap diff direction" : "Swap diff direction", meta: "Toolbar", keywords: "invert left right", run: callbacks.commands.toggleSwapSides },

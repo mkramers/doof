@@ -1,4 +1,5 @@
 import { els } from "./dom.js";
+import { configureCommitGraph, renderCommitGraph } from "./commit-graph.js";
 import {
   clearDiff,
   configureDiffViewer,
@@ -62,6 +63,7 @@ configurePalette({
     openRepoMenu: () => els.repoMenu.classList.remove("hidden"),
     chooseCurrentBranch: () => openPalette("current"),
     chooseDiffBranch: () => openPalette("diff"),
+    toggleCommitGraph: openCommitGraph,
     toggleLocalChanges,
     toggleAutoRefresh,
     toggleSwapSides,
@@ -86,6 +88,11 @@ configureDiffViewer({
   clearChangeBlock,
   currentChangeChanged: scheduleUrlStateReplace,
   contextChanged: scheduleUrlStateReplace
+});
+
+configureCommitGraph({
+  selectComparison,
+  showError
 });
 
 let autoRefreshTimer = null;
@@ -474,11 +481,61 @@ async function refreshAll(options = {}) {
     const repoChoicesPromise = options.skipWorktrees
       ? Promise.resolve()
       : refreshWorktrees().then(renderRepoBadges);
-    await Promise.all([repoChoicesPromise, refreshDiff(options)]);
+    const commitGraphPromise = state.commitGraphOpen ? refreshCommitGraph({ quiet: options.quiet }) : Promise.resolve();
+    await Promise.all([repoChoicesPromise, refreshDiff(options), commitGraphPromise]);
     loadVisibleBranchSync();
   } catch (error) {
     showError(error);
   }
+}
+
+async function refreshCommitGraph(options = {}) {
+  if (!state.commitGraphOpen) return;
+  if (!options.quiet) {
+    actions.setCommitGraph(null);
+    renderCommitGraph();
+  }
+  try {
+    const graph = await diffService.graph(state.settings.compareBranch);
+    actions.setCommitGraph(graph);
+    renderCommitGraph();
+  } catch (error) {
+    actions.setCommitGraph(null);
+    renderCommitGraph();
+    showToast(error.message);
+  }
+}
+
+async function openCommitGraph() {
+  if (state.commitGraphOpen) {
+    closeCommitGraph();
+    return;
+  }
+  actions.setCommitGraphOpen(true);
+  els.commitGraphPanel.classList.remove("hidden");
+  els.commitGraphButton.classList.add("active");
+  renderCommitGraph();
+  await refreshCommitGraph();
+  syncUrlState("replace");
+}
+
+function closeCommitGraph() {
+  actions.setCommitGraphOpen(false);
+  els.commitGraphPanel.classList.add("hidden");
+  els.commitGraphButton.classList.remove("active");
+  syncUrlState("replace");
+}
+
+async function selectComparison(from, to, history = "push") {
+  const comparisonFrom = from || state.settings.comparisonFrom || "diff-head";
+  const comparisonTo = to || state.settings.comparisonTo || "current";
+  if (comparisonFrom === state.settings.comparisonFrom && comparisonTo === state.settings.comparisonTo) return;
+  actions.patchSettings({ comparisonFrom, comparisonTo });
+  renderCommitGraph();
+  await patchSettings({ comparisonFrom, comparisonTo });
+  await refreshDiff();
+  renderCommitGraph();
+  syncUrlState(history);
 }
 
 async function refreshWorktrees() {
@@ -972,6 +1029,13 @@ els.ignoreOptionsButton.addEventListener("click", (event) => {
   els.ignoreOptionsMenu.classList.toggle("hidden", !wasHidden);
   if (wasHidden) positionIgnoreOptionsMenu();
 });
+els.commitGraphButton.addEventListener("click", openCommitGraph);
+els.closeCommitGraphButton.addEventListener("click", closeCommitGraph);
+els.defaultRangeButton.addEventListener("click", () => selectComparison("diff-head", "current"));
+els.branchHeadsRangeButton.addEventListener("click", () => selectComparison("diff-head", "current-head"));
+els.currentChangesRangeButton.addEventListener("click", () => selectComparison("merge-base", "current-head"));
+els.diffChangesRangeButton.addEventListener("click", () => selectComparison("merge-base", "diff-head"));
+els.workingChangesRangeButton.addEventListener("click", () => selectComparison("current-head", "working"));
 els.diffPanel.addEventListener("scroll", () => {
   updateOverviewViewport();
   actions.patchNavigation({ diffScrollTop: els.diffPanel.scrollTop });
