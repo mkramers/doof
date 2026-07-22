@@ -21,6 +21,8 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
       ignoreLineEndings: true,
       ignoreBlankLines: false,
       swapDiffSides: false,
+      autoRefresh: true,
+      autoRefreshSeconds: 7,
       autoHideUnchanged: true,
       showGitMeta: true,
       expandedPaths: ["src", "src/services"]
@@ -46,12 +48,13 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
 });
 
 test("URL parsing rejects invalid numeric navigation values", () => {
-  const parsed = parseUrlState("?file=README.md&change=-4&scroll=wat");
+  const parsed = parseUrlState("?file=README.md&change=-4&scroll=wat&refreshEvery=9999");
   assert.equal(parsed.currentChangeIndex, -1);
   assert.equal(parsed.diffScrollTop, 0);
   assert.deepEqual(parsed.selectedFilePaths, ["README.md"]);
   assert.deepEqual(parsed.expandedContextBlocks, {});
   assert.deepEqual(parsed.forceLoadedPaths, {});
+  assert.equal(parsed.settings.autoRefreshSeconds, 300);
 });
 
 test("URL state preserves an explicitly collapsed folder tree", () => {

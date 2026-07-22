@@ -1,9 +1,12 @@
+import { normalizeRefreshSeconds } from "./refresh-interval.js";
+
 const booleanSettings = [
   ["local", "includeLocalChanges"],
   ["whitespace", "ignoreWhitespace"],
   ["lineEndings", "ignoreLineEndings"],
   ["blankLines", "ignoreBlankLines"],
   ["swap", "swapDiffSides"],
+  ["refresh", "autoRefresh"],
   ["autoHide", "autoHideUnchanged"],
   ["gitMeta", "showGitMeta"]
 ];
@@ -20,6 +23,8 @@ export function selectUrlState(state) {
       ignoreLineEndings: Boolean(settings.ignoreLineEndings),
       ignoreBlankLines: Boolean(settings.ignoreBlankLines),
       swapDiffSides: Boolean(settings.swapDiffSides),
+      autoRefresh: Boolean(settings.autoRefresh),
+      autoRefreshSeconds: normalizeRefreshSeconds(settings.autoRefreshSeconds),
       autoHideUnchanged: Boolean(settings.autoHideUnchanged),
       showGitMeta: Boolean(settings.showGitMeta),
       expandedPaths: Array.isArray(settings.expandedPaths) ? settings.expandedPaths : null
@@ -42,6 +47,7 @@ export function serializeUrlState(snapshot) {
   setString(params, "base", settings.compareBranch);
   setString(params, "file", snapshot.selectedPath);
   setString(params, "view", settings.fileView);
+  params.set("refreshEvery", String(normalizeRefreshSeconds(settings.autoRefreshSeconds)));
   for (const [param, setting] of booleanSettings) {
     if (typeof settings[setting] === "boolean") params.set(param, settings[setting] ? "1" : "0");
   }
@@ -75,6 +81,7 @@ export function parseUrlState(input) {
   for (const [param, setting] of booleanSettings) {
     if (params.has(param)) settings[setting] = params.get(param) === "1";
   }
+  if (params.has("refreshEvery")) settings.autoRefreshSeconds = normalizeRefreshSeconds(params.get("refreshEvery"));
   if (params.has("folders") || params.has("folder")) settings.expandedPaths = params.getAll("folder");
   const currentBranch = params.get("head") || null;
   const selectedPath = params.get("file") || null;

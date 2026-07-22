@@ -4,6 +4,7 @@ import { createReadStream } from "node:fs";
 import { extname, join, normalize, relative } from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { normalizeRefreshSeconds } from "./public/refresh-interval.js";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 const publicDir = join(rootDir, "public");
@@ -28,6 +29,7 @@ const defaultSettings = {
   showUnchangedContext: true,
   autoHideUnchanged: false,
   autoRefresh: false,
+  autoRefreshSeconds: 4,
   showGitMeta: false,
   theme: "darcula",
   includeLocalChanges: true,
@@ -456,6 +458,9 @@ async function routeApi(req, res, pathname) {
   if (pathname === "/api/settings" && req.method === "PATCH") {
     const patch = await readBody(req);
     let next = { ...settings, ...patch };
+    if (Object.hasOwn(patch, "autoRefreshSeconds")) {
+      next.autoRefreshSeconds = normalizeRefreshSeconds(patch.autoRefreshSeconds);
+    }
     if (patch.repoPath && patch.repoPath !== settings.repoPath) {
       const info = await repoInfo(patch.repoPath);
       next = {

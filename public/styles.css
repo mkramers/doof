@@ -1694,7 +1694,7 @@ body.resizing #resizer {
 }
 
 .settings-check-row {
-  grid-template-columns: 18px 1fr;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
 }
 
 .settings-select-row {
@@ -1709,6 +1709,31 @@ body.resizing #resizer {
 
 .settings-check-row input {
   margin-top: 2px;
+}
+
+.refresh-frequency {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: center;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.refresh-frequency input {
+  width: 64px;
+  min-height: 32px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 5px 7px;
+}
+
+.refresh-frequency input:disabled {
+  opacity: 0.5;
 }
 
 .settings-check-row strong,

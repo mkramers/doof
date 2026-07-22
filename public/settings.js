@@ -1,6 +1,7 @@
 import { els } from "./dom.js";
 import { settingsService } from "./services.js";
 import { actions, state } from "./state.js";
+import { normalizeRefreshSeconds } from "./refresh-interval.js";
 
 export async function patchSettings(patch) {
   const settings = await settingsService.patch(patch);
@@ -24,6 +25,8 @@ export function applySettings() {
   els.swapSidesButton.classList.toggle("active", Boolean(state.settings.swapDiffSides));
   els.themeSetting.value = state.settings.theme || "darcula";
   els.autoRefreshSetting.checked = Boolean(state.settings.autoRefresh);
+  els.autoRefreshSecondsSetting.value = String(normalizeRefreshSeconds(state.settings.autoRefreshSeconds));
+  els.autoRefreshSecondsSetting.disabled = !state.settings.autoRefresh;
   els.showGitMetaSetting.checked = Boolean(state.settings.showGitMeta);
   const autoHide = Boolean(state.settings.autoHideUnchanged);
   els.autoHideButton.classList.toggle("active", autoHide);

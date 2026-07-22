@@ -31,6 +31,7 @@ import {
   renderPalette,
   runPaletteEntryAction
 } from "./palette.js";
+import { normalizeRefreshSeconds } from "./refresh-interval.js";
 import { applySettings, patchSettings } from "./settings.js";
 import { diffService, repositoryService, settingsService } from "./services.js";
 import { actions, selectors, state } from "./state.js";
@@ -62,6 +63,7 @@ configurePalette({
     chooseCurrentBranch: () => openPalette("current"),
     chooseDiffBranch: () => openPalette("diff"),
     toggleLocalChanges,
+    toggleAutoRefresh,
     toggleSwapSides,
     expandAllFolders,
     collapseAllFolders,
@@ -363,7 +365,6 @@ function syncAutoRefresh() {
     try {
       await refreshAll({
         quiet: true,
-        skipWorktrees: true,
         selectOptions: {
           quiet: true,
           preserveScrollTop: els.diffPanel.scrollTop,
@@ -373,7 +374,19 @@ function syncAutoRefresh() {
     } finally {
       autoRefreshInFlight = false;
     }
-  }, 4000);
+  }, normalizeRefreshSeconds(state.settings.autoRefreshSeconds) * 1000);
+}
+
+async function setAutoRefresh(autoRefresh) {
+  actions.patchSettings({ autoRefresh });
+  applySettings();
+  syncAutoRefresh();
+  await patchSettings({ autoRefresh });
+  syncUrlState("replace");
+}
+
+async function toggleAutoRefresh() {
+  await setAutoRefresh(!state.settings.autoRefresh);
 }
 
 function branchSync(name) {
@@ -1010,10 +1023,15 @@ els.showGitMetaSetting.addEventListener("change", async () => {
   syncUrlState("replace");
 });
 els.autoRefreshSetting.addEventListener("change", async () => {
-  actions.patchSettings({ autoRefresh: els.autoRefreshSetting.checked });
+  await setAutoRefresh(els.autoRefreshSetting.checked);
+});
+els.autoRefreshSecondsSetting.addEventListener("change", async () => {
+  const autoRefreshSeconds = normalizeRefreshSeconds(els.autoRefreshSecondsSetting.value);
+  actions.patchSettings({ autoRefreshSeconds });
   applySettings();
   syncAutoRefresh();
-  await patchSettings({ autoRefresh: state.settings.autoRefresh });
+  await patchSettings({ autoRefreshSeconds });
+  syncUrlState("replace");
 });
 els.themeSetting.addEventListener("change", async () => {
   actions.patchSettings({ theme: els.themeSetting.value });

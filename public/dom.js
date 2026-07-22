@@ -54,6 +54,7 @@ export const els = {
   settingsDialog: document.querySelector("#settingsDialog"),
   closeSettingsButton: document.querySelector("#closeSettingsButton"),
   autoRefreshSetting: document.querySelector("#autoRefreshSetting"),
+  autoRefreshSecondsSetting: document.querySelector("#autoRefreshSecondsSetting"),
   showGitMetaSetting: document.querySelector("#showGitMetaSetting"),
   themeSetting: document.querySelector("#themeSetting")
 };

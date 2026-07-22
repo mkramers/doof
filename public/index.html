@@ -178,7 +178,12 @@
                 <input id="autoRefreshSetting" type="checkbox">
                 <span>
                   <strong>Auto-refresh diffs</strong>
-                  <small>Refresh the current repository every few seconds while preserving the selected file and scroll position when nothing changed.</small>
+                  <small>Refresh the current repository periodically while preserving the selected file and scroll position when nothing changed.</small>
+                </span>
+                <span class="refresh-frequency">
+                  Every
+                  <input id="autoRefreshSecondsSetting" type="number" min="1" max="300" step="1" inputmode="numeric" aria-label="Auto-refresh frequency in seconds">
+                  sec
                 </span>
               </label>
               <label class="settings-check-row">

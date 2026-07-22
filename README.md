@@ -190,7 +190,8 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
 - Per-hunk restore from the compare branch.
 - Optional unchanged-context auto-hide with per-section expansion.
 - Whitespace, line-ending, and blank-line ignore options.
-- Optional auto-refresh that attempts to preserve selection and scroll.
+- Optional full auto-refresh with a configurable 1–300 second frequency that
+  attempts to preserve selection and scroll.
 - Right-side diff overview gutter.
 - Resizable sidebar and ten persisted dark themes.
 - Settings dialog via `Cmd+,` / `Ctrl+,`.
