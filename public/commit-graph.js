@@ -1,8 +1,15 @@
 import { els } from "./dom.js";
-import { commitGraphLaneWidth, commitGraphRowHeight, layoutCommitGraph } from "./commit-graph-layout.js";
+import {
+  commitGraphLaneWidth,
+  commitGraphRowHeight,
+  commitsBetweenHeadAndBase,
+  layoutCommitGraph
+} from "./commit-graph-layout.js";
 import { state } from "./state.js";
 
 const laneColors = ["#a78bfa", "#60a5fa", "#f472b6", "#34d399", "#fbbf24", "#fb7185"];
+const currentBranchColor = laneColors[0];
+const diffBranchColor = laneColors[1];
 let callbacks = {
   selectComparison: async () => {},
   showError: () => {}
@@ -35,19 +42,23 @@ export function renderCommitGraph() {
   }
 
   const layout = layoutCommitGraph(graph.commits);
+  const branchCommits = {
+    current: commitsBetweenHeadAndBase(graph.commits, graph.currentHead, graph.mergeBase),
+    diff: commitsBetweenHeadAndBase(graph.commits, graph.diffHead, graph.mergeBase)
+  };
   const workingOffset = graph.workingChanges ? commitGraphRowHeight : 0;
   const graphWidth = Math.max(52, layout.maxLanes * commitGraphLaneWidth + 20);
   const content = document.createElement("div");
   content.className = "commit-graph-content";
   content.style.setProperty("--commit-graph-width", `${graphWidth}px`);
-  const svg = graphSvg(layout, graphWidth, workingOffset, graph);
+  const svg = graphSvg(layout, graphWidth, workingOffset, graph, branchCommits);
   content.append(svg);
   if (graph.workingChanges) content.append(workingTreeRow(graph, graphWidth));
-  layout.rows.forEach((row) => content.append(commitRow(row, graph, graphWidth)));
+  layout.rows.forEach((row) => content.append(commitRow(row, graph, graphWidth, branchCommits)));
   els.commitGraphList.append(content);
 }
 
-function graphSvg(layout, width, topOffset, graph) {
+function graphSvg(layout, width, topOffset, graph, branchCommits) {
   const height = topOffset + layout.rows.length * commitGraphRowHeight;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.classList.add("commit-graph-svg");
@@ -73,7 +84,7 @@ function graphSvg(layout, width, topOffset, graph) {
     const toY = topOffset + edge.to.rowIndex * commitGraphRowHeight + commitGraphRowHeight / 2;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", `M ${fromX} ${fromY} C ${fromX} ${fromY + 12}, ${toX} ${toY - 12}, ${toX} ${toY}`);
-    path.setAttribute("stroke", laneColor(edge.lane));
+    path.setAttribute("stroke", commitColor(edge.from, branchCommits));
     svg.append(path);
   });
   return svg;
@@ -102,7 +113,7 @@ function workingTreeRow(graph, graphWidth) {
   return row;
 }
 
-function commitRow(layoutRow, graph, graphWidth) {
+function commitRow(layoutRow, graph, graphWidth, branchCommits) {
   const { commit, lane } = layoutRow;
   const row = document.createElement("div");
   row.setAttribute("role", "button");
@@ -114,8 +125,9 @@ function commitRow(layoutRow, graph, graphWidth) {
   const node = document.createElement("span");
   node.className = "commit-node";
   node.style.left = `${laneX(lane) - 5}px`;
-  node.style.borderColor = laneColor(lane);
-  node.style.background = selectedEndpoint(commit.hash, graph) ? laneColor(lane) : "var(--panel)";
+  const color = commitColor(layoutRow, branchCommits);
+  node.style.borderColor = color;
+  node.style.background = selectedEndpoint(commit.hash, graph) ? color : "var(--panel)";
   const subject = document.createElement("strong");
   subject.className = "commit-subject";
   subject.textContent = commit.subject || "(no commit message)";
@@ -205,6 +217,12 @@ function laneX(lane) {
 
 function laneColor(lane) {
   return laneColors[lane % laneColors.length];
+}
+
+function commitColor(row, branchCommits) {
+  if (branchCommits.diff.has(row.commit.hash)) return diffBranchColor;
+  if (branchCommits.current.has(row.commit.hash)) return currentBranchColor;
+  return laneColor(row.lane);
 }
 
 function shortHash(hash) {

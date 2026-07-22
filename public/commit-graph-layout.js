@@ -1,6 +1,23 @@
 export const commitGraphRowHeight = 34;
 export const commitGraphLaneWidth = 14;
 
+export function commitsBetweenHeadAndBase(commits, head, base) {
+  const commitsByHash = new Map(commits.map((commit) => [commit.hash, commit]));
+  const hashes = new Set();
+  const pending = [head];
+
+  while (pending.length) {
+    const hash = pending.pop();
+    if (!hash || hash === base || hashes.has(hash)) continue;
+    const commit = commitsByHash.get(hash);
+    if (!commit) continue;
+    hashes.add(hash);
+    pending.push(...commit.parents);
+  }
+
+  return hashes;
+}
+
 export function layoutCommitGraph(commits) {
   const lanes = [];
   const rows = [];
