@@ -992,9 +992,11 @@ body.resizing #resizer {
 
 .diff-horizontal-scrollbars {
   position: relative;
-  flex: 0 0 14px;
+  z-index: 7;
+  flex: 0 0 16px;
   min-width: 0;
-  height: 14px;
+  height: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(12, 15, 20, 0.6);
 }
 
@@ -1005,7 +1007,7 @@ body.resizing #resizer {
 .diff-pane-scrollbar {
   position: absolute;
   top: 0;
-  height: 14px;
+  height: 15px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
@@ -1021,7 +1023,7 @@ body.resizing #resizer {
 }
 
 .diff-pane-scrollbar::-webkit-scrollbar {
-  height: 14px;
+  height: 15px;
 }
 
 .diff-pane-scrollbar::-webkit-scrollbar-track {

@@ -205,12 +205,17 @@ function updateHorizontalScrollbars() {
       if (!content) return 0;
       const style = getComputedStyle(cell);
       const visibleWidth = cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      return content.scrollWidth - visibleWidth;
+      const contentWidth = Math.max(
+        content.scrollWidth,
+        content.offsetWidth,
+        content.getBoundingClientRect().width
+      );
+      return Math.ceil(contentWidth - visibleWidth);
     }));
     const needed = overflow > 1;
     anyOverflow ||= needed;
     scrollbar.classList.toggle("unneeded", !needed);
-    scrollbar.firstElementChild.style.width = `${scrollbar.clientWidth + overflow}px`;
+    scrollbar.firstElementChild.style.width = `${Math.ceil(scrollbar.clientWidth + overflow)}px`;
     scrollbar.scrollLeft = Math.min(scrollbar.scrollLeft, overflow);
     grid.style.setProperty(`--${side}-pane-scroll`, `${scrollbar.scrollLeft}px`);
   });
