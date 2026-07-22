@@ -78,11 +78,11 @@
               <strong id="comparisonToLabel">Working tree</strong>
             </div>
             <div class="commit-graph-macros" aria-label="Commit range shortcuts">
-              <button id="defaultRangeButton" type="button">Default</button>
-              <button id="branchHeadsRangeButton" type="button">Branch heads</button>
-              <button id="currentChangesRangeButton" type="button">Current changes</button>
-              <button id="diffChangesRangeButton" type="button">Diff changes</button>
-              <button id="workingChangesRangeButton" type="button">Working changes</button>
+              <button id="defaultRangeButton" type="button" title="DIFF HEAD to the current working state">Default</button>
+              <button id="branchHeadsRangeButton" type="button" title="DIFF HEAD to CURRENT HEAD">Branch heads</button>
+              <button id="currentChangesRangeButton" type="button" title="Common ancestor to CURRENT HEAD">Current changes</button>
+              <button id="diffChangesRangeButton" type="button" title="Common ancestor to DIFF HEAD">Diff changes</button>
+              <button id="workingChangesRangeButton" type="button" title="CURRENT HEAD to the working tree">Working changes</button>
             </div>
             <button id="closeCommitGraphButton" class="toolbar-icon-button" type="button" title="Close commit graph" aria-label="Close commit graph">×</button>
           </header>

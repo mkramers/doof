@@ -44,3 +44,12 @@ test("branch sync results are ignored after a repository switch", () => {
   });
   assert.equal(store.getState().repo.branchDetails[0].originSync, undefined);
 });
+
+test("commit graph visibility and payload are explicit state transitions", () => {
+  const store = createStore(reduceState, createInitialState());
+  const graph = { commits: [{ hash: "abc" }] };
+  store.dispatch({ type: "commit-graph/toggled", open: true });
+  store.dispatch({ type: "commit-graph/loaded", graph });
+  assert.equal(store.getState().commitGraphOpen, true);
+  assert.deepEqual(store.getState().commitGraph, graph);
+});

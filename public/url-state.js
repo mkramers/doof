@@ -17,6 +17,8 @@ export function selectUrlState(state) {
     settings: {
       repoPath: settings.repoPath,
       compareBranch: settings.compareBranch,
+      comparisonFrom: settings.comparisonFrom || "diff-head",
+      comparisonTo: settings.comparisonTo || "current",
       fileView: settings.fileView,
       includeLocalChanges: settings.includeLocalChanges !== false,
       ignoreWhitespace: Boolean(settings.ignoreWhitespace),
@@ -35,7 +37,8 @@ export function selectUrlState(state) {
     currentChangeIndex: state.currentChangeIndex,
     diffScrollTop: state.diffScrollTop,
     expandedContextBlocks: state.expandedContextBlocks,
-    forceLoadedPaths: state.forceLoadedPaths
+    forceLoadedPaths: state.forceLoadedPaths,
+    commitGraphOpen: Boolean(state.commitGraphOpen)
   };
 }
 
@@ -45,6 +48,8 @@ export function serializeUrlState(snapshot) {
   setString(params, "repo", settings.repoPath);
   setString(params, "head", snapshot.currentBranch);
   setString(params, "base", settings.compareBranch);
+  setString(params, "from", settings.comparisonFrom);
+  setString(params, "to", settings.comparisonTo);
   setString(params, "file", snapshot.selectedPath);
   setString(params, "view", settings.fileView);
   params.set("refreshEvery", String(normalizeRefreshSeconds(settings.autoRefreshSeconds)));
@@ -68,6 +73,7 @@ export function serializeUrlState(snapshot) {
   for (const [path, loaded] of Object.entries(snapshot.forceLoadedPaths || {})) {
     if (loaded) params.append("force", path);
   }
+  if (snapshot.commitGraphOpen) params.set("graph", "1");
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -77,6 +83,8 @@ export function parseUrlState(input) {
   const settings = {};
   readString(params, "repo", settings, "repoPath");
   readString(params, "base", settings, "compareBranch");
+  readString(params, "from", settings, "comparisonFrom");
+  readString(params, "to", settings, "comparisonTo");
   readString(params, "view", settings, "fileView");
   for (const [param, setting] of booleanSettings) {
     if (params.has(param)) settings[setting] = params.get(param) === "1";
@@ -98,7 +106,8 @@ export function parseUrlState(input) {
     currentChangeIndex,
     diffScrollTop,
     expandedContextBlocks,
-    forceLoadedPaths
+    forceLoadedPaths,
+    commitGraphOpen: params.get("graph") === "1"
   };
 }
 

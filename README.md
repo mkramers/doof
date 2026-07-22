@@ -126,15 +126,16 @@ Read-only routes:
 - `GET /api/branch-sync`
 - `GET /api/repos`
 - `GET /api/worktrees`
-- `GET /api/diff?target=<branch>`
-- `GET /api/file-diff?target=<branch>&path=<path>&oldPath=<path>&force=1`
+- `GET /api/commit-graph?target=<branch>`
+- `GET /api/diff?target=<branch>&from=<endpoint>&to=<endpoint>`
+- `GET /api/file-diff?target=<branch>&from=<endpoint>&to=<endpoint>&path=<path>&oldPath=<path>&force=1`
 
 State-changing routes:
 
 - `PATCH /api/settings`
 - `POST /api/checkout` with `{ "branch": "..." }`
-- `POST /api/get-from-branch` with `{ "paths": ["..."] }`
-- `POST /api/get-hunk-from-branch` with `{ "path": "...", "rows": [...] }`
+- `POST /api/get-from-branch` with `{ "paths": ["..."], "source": "<endpoint>" }`
+- `POST /api/get-hunk-from-branch` with `{ "path": "...", "rows": [...], "source": "<endpoint>" }`
 
 Errors are JSON in the form `{ "error": "message" }`. The server binds to
 `127.0.0.1:5173` by default; override it with `HOST` and `PORT`. Point smoke
@@ -177,6 +178,8 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
   diff-scroll state with Back/Forward restoration.
 - Origin sync status for visible branches and branch palette entries.
 - Repository, current branch, and compare branch selectors.
+- Collapsible CURRENT/DIFF commit topology with two selectable comparison
+  endpoints, single-commit inspection, and common range shortcuts.
 - Branch checkout with Git worktree awareness.
 - Tree and flat changed-file views with persisted folder expansion.
 - Multi-select and whole-file restore from the compare branch.

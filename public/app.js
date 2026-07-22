@@ -181,6 +181,7 @@ async function restoreUrlState(snapshot) {
       repo = { ...repo, settings };
     }
     if (generation !== urlRestoreGeneration) return;
+    setCommitGraphVisibility(Boolean(snapshot.commitGraphOpen));
     await refreshAll({ navigationState: snapshot, repo });
   } catch (error) {
     showError(error);
@@ -445,9 +446,17 @@ function renderRepoBadges() {
   const diffSyncLabel = renderBranchSync(els.diffBranchSync, base);
   els.currentBranchRow.title = `Current branch: ${current}. ${currentSyncLabel}.`;
   els.diffBranchRow.title = `Diff branch: ${base}. ${diffSyncLabel}.`;
-  els.getFromBranchButton.textContent = `Get From ${base}`;
-  els.getFromBranchButton.title = `Restore selected files from ${base} into the working tree`;
+  const restoreSource = comparisonEndpointLabel(state.settings.comparisonFrom || "diff-head", base);
+  els.getFromBranchButton.textContent = `Get From ${restoreSource}`;
+  els.getFromBranchButton.title = `Restore selected files from ${restoreSource} into the working tree`;
   els.copyPathButton.disabled = !state.selectedPath;
+}
+
+function comparisonEndpointLabel(endpoint, diffBranch) {
+  if (endpoint === "diff-head") return diffBranch;
+  if (endpoint === "current-head" || endpoint === "current") return "CURRENT HEAD";
+  if (endpoint === "merge-base") return "common ancestor";
+  return String(endpoint).slice(0, 8);
 }
 
 async function refreshAll(options = {}) {
@@ -511,19 +520,22 @@ async function openCommitGraph() {
     closeCommitGraph();
     return;
   }
-  actions.setCommitGraphOpen(true);
-  els.commitGraphPanel.classList.remove("hidden");
-  els.commitGraphButton.classList.add("active");
+  setCommitGraphVisibility(true);
   renderCommitGraph();
   await refreshCommitGraph();
   syncUrlState("replace");
 }
 
 function closeCommitGraph() {
-  actions.setCommitGraphOpen(false);
-  els.commitGraphPanel.classList.add("hidden");
-  els.commitGraphButton.classList.remove("active");
+  setCommitGraphVisibility(false);
   syncUrlState("replace");
+}
+
+function setCommitGraphVisibility(open) {
+  actions.setCommitGraphOpen(open);
+  els.commitGraphPanel.classList.toggle("hidden", !open);
+  els.commitGraphButton.classList.toggle("active", open);
+  if (!open) actions.setCommitGraph(null);
 }
 
 async function selectComparison(from, to, history = "push") {
@@ -786,7 +798,7 @@ async function getSelectedFilesFromBranch() {
   const paths = selectors.selectedPaths();
   if (!paths.length) return;
   closeFileContextMenu();
-  await diffService.restoreFiles(paths);
+  await diffService.restoreFiles(paths, state.settings.comparisonFrom);
   await refreshAll();
 }
 
@@ -798,6 +810,7 @@ async function clearChangeBlock(changeIndex) {
   await diffService.restoreHunk({
     path: file.path,
     oldPath: file.oldPath,
+    source: state.settings.comparisonFrom,
     rows: state.diffRows.slice(block.firstRowIndex, block.lastRowIndex + 1)
   });
   await refreshDiff({ selectOptions: { preserveScrollTop: scrollTop, quiet: true } });

@@ -156,7 +156,7 @@ export function renderDiff(rows, file) {
     button.className = "hunk-clear-button";
     button.type = "button";
     button.textContent = "»";
-    button.title = "Get this change from the diff branch";
+    button.title = "Get this change from the first comparison endpoint";
     button.dataset.changeIndex = String(index);
     button.addEventListener("click", (event) => {
       event.preventDefault();

@@ -619,9 +619,16 @@ async function routeApi(req, res, pathname) {
     });
   }
   if (pathname === "/api/get-from-branch" && req.method === "POST") {
-    const { paths } = await readBody(req);
+    const { paths, source: sourceValue } = await readBody(req);
     if (!Array.isArray(paths) || !paths.length) return json(res, 422, { error: "paths are required" });
-    const source = settings.compareBranch;
+    const sourceEndpoint = await resolveComparisonEndpoint(
+      settings.repoPath,
+      settings.compareBranch,
+      sourceValue || settings.comparisonFrom || "diff-head",
+      settings.includeLocalChanges !== false,
+      false
+    );
+    const source = sourceEndpoint.revision;
     const restored = [];
     for (const path of paths) {
       safeRepoPath(settings.repoPath, path);
@@ -637,9 +644,16 @@ async function routeApi(req, res, pathname) {
     return json(res, 200, { source, restored });
   }
   if (pathname === "/api/get-hunk-from-branch" && req.method === "POST") {
-    const { path, rows } = await readBody(req);
+    const { path, rows, source: sourceValue } = await readBody(req);
     if (!path || !Array.isArray(rows) || !rows.length) return json(res, 422, { error: "path and rows are required" });
-    const source = settings.compareBranch;
+    const sourceEndpoint = await resolveComparisonEndpoint(
+      settings.repoPath,
+      settings.compareBranch,
+      sourceValue || settings.comparisonFrom || "diff-head",
+      settings.includeLocalChanges !== false,
+      false
+    );
+    const source = sourceEndpoint.revision;
     await restoreHunkFromRows(settings.repoPath, source, path, rows);
     return json(res, 200, { source, restored: path });
   }

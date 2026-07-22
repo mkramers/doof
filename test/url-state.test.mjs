@@ -15,6 +15,8 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
     settings: {
       repoPath: "/repo with spaces",
       compareBranch: "feature/ui",
+      comparisonFrom: "abc1234",
+      comparisonTo: "def5678",
       fileView: "tree",
       includeLocalChanges: true,
       ignoreWhitespace: false,
@@ -32,7 +34,8 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
     currentChangeIndex: 3,
     diffScrollTop: 412.4,
     expandedContextBlocks: { "10-80": { top: 23, bottom: 3 } },
-    forceLoadedPaths: { "src/generated/report.py": true }
+    forceLoadedPaths: { "src/generated/report.py": true },
+    commitGraphOpen: true
   });
   const parsed = parseUrlState(serializeUrlState(snapshot));
   assert.deepEqual(parsed, {
@@ -43,7 +46,8 @@ test("URL state round-trips navigation, options, folders, and scroll", () => {
     currentChangeIndex: 3,
     diffScrollTop: 412,
     expandedContextBlocks: { "10-80": { top: 23, bottom: 3 } },
-    forceLoadedPaths: { "src/generated/report.py": true }
+    forceLoadedPaths: { "src/generated/report.py": true },
+    commitGraphOpen: true
   });
 });
 
@@ -54,6 +58,7 @@ test("URL parsing rejects invalid numeric navigation values", () => {
   assert.deepEqual(parsed.selectedFilePaths, ["README.md"]);
   assert.deepEqual(parsed.expandedContextBlocks, {});
   assert.deepEqual(parsed.forceLoadedPaths, {});
+  assert.equal(parsed.commitGraphOpen, false);
   assert.equal(parsed.settings.autoRefreshSeconds, 300);
 });
 

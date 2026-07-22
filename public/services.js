@@ -37,12 +37,12 @@ export const diffService = {
     if (force) query.set("force", "1");
     return api(`/api/file-diff?${query}`);
   },
-  restoreFiles: (paths) => api("/api/get-from-branch", {
+  restoreFiles: (paths, source) => api("/api/get-from-branch", {
     method: "POST",
-    body: JSON.stringify({ paths })
+    body: JSON.stringify({ paths, source })
   }),
-  restoreHunk: ({ path, oldPath, rows }) => api("/api/get-hunk-from-branch", {
+  restoreHunk: ({ path, oldPath, rows, source }) => api("/api/get-hunk-from-branch", {
     method: "POST",
-    body: JSON.stringify({ path, oldPath, rows })
+    body: JSON.stringify({ path, oldPath, rows, source })
   })
 };
