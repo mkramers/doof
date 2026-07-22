@@ -1061,25 +1061,6 @@ body.resizing #resizer {
   display: none;
 }
 
-.diff-viewport {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  outline: 1px solid rgba(255, 255, 255, 0.22);
-  cursor: grab;
-  pointer-events: auto;
-}
-
-.diff-overview.not-scrollable .diff-viewport {
-  display: none;
-}
-
-.diff-viewport:active {
-  cursor: grabbing;
-}
-
 .overview-marker {
   position: absolute;
   left: 1px;

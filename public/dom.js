@@ -42,7 +42,6 @@ export const els = {
   leftDiffScrollbar: document.querySelector("#leftDiffScrollbar"),
   rightDiffScrollbar: document.querySelector("#rightDiffScrollbar"),
   diffOverview: document.querySelector("#diffOverview"),
-  diffViewport: document.querySelector("#diffViewport"),
   resizer: document.querySelector("#resizer"),
   palette: document.querySelector("#palette"),
   paletteInput: document.querySelector("#paletteInput"),

@@ -50,11 +50,6 @@ export function updateOverviewViewport() {
   if (els.diffOverview.classList.contains("hidden")) return;
   const maxScroll = Math.max(0, els.diffPanel.scrollHeight - els.diffPanel.clientHeight);
   els.diffOverview.classList.toggle("not-scrollable", maxScroll <= 1);
-  if (maxScroll <= 1) return;
-  const topPct = els.diffPanel.scrollTop / Math.max(1, els.diffPanel.scrollHeight);
-  const heightPct = Math.min(1, els.diffPanel.clientHeight / Math.max(1, els.diffPanel.scrollHeight));
-  els.diffViewport.style.top = `${topPct * 100}%`;
-  els.diffViewport.style.height = `${Math.max(28, heightPct * els.diffOverview.clientHeight)}px`;
 }
 
 export function scrollDiffPanelToOverviewPoint(clientY) {
