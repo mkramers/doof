@@ -42,7 +42,7 @@ export function positionDiffOverview() {
   els.diffOverview.style.top = `${rect.top}px`;
   els.diffOverview.style.height = `${overviewHeight}px`;
   const scrollbarWidth = Math.max(14, els.diffPanel.offsetWidth - els.diffPanel.clientWidth);
-  els.diffOverview.style.right = `${Math.max(0, window.innerWidth - rect.right + scrollbarWidth)}px`;
+  els.diffOverview.style.right = `${Math.max(0, window.innerWidth - rect.right + scrollbarWidth - 4)}px`;
   updateOverviewViewport();
 }
 
