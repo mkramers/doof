@@ -23,6 +23,8 @@ const defaultSettings = {
     { label: "ml-serve", path: altisRepoPath }
   ],
   compareBranch: "main",
+  comparisonFrom: "diff-head",
+  comparisonTo: "current",
   fileView: "tree",
   selectedPath: null,
   expandedPaths: null,
@@ -82,6 +84,63 @@ function diffIgnoreArgs(settings) {
     settings.ignoreLineEndings ? "--ignore-cr-at-eol" : null,
     settings.ignoreBlankLines ? "--ignore-blank-lines" : null
   ].filter(Boolean);
+}
+
+async function resolveComparisonEndpoint(repoPath, target, value, includeLocalChanges, allowWorking) {
+  const key = value || (allowWorking ? "current" : "diff-head");
+  if (key === "working" || (key === "current" && includeLocalChanges)) {
+    if (!allowWorking) {
+      const error = new Error("the working tree can only be the second comparison endpoint");
+      error.status = 422;
+      throw error;
+    }
+    return { key, working: true, revision: null, hash: null };
+  }
+  let revision;
+  if (key === "diff-head") revision = target;
+  else if (key === "current" || key === "current-head") revision = "HEAD";
+  else if (key === "merge-base") revision = await git(["merge-base", target, "HEAD"], repoPath);
+  else if (/^[0-9a-f]{7,40}$/i.test(key)) revision = key;
+  else {
+    const error = new Error("invalid comparison endpoint");
+    error.status = 422;
+    throw error;
+  }
+  const hash = await gitOrNull(["rev-parse", "--verify", `${revision}^{commit}`], repoPath);
+  if (!hash) {
+    const error = new Error(`comparison endpoint not found: ${key}`);
+    error.status = 422;
+    throw error;
+  }
+  return { key, working: false, revision: hash, hash };
+}
+
+async function resolveComparison(repoPath, target, fromValue, toValue, includeLocalChanges) {
+  const [from, to] = await Promise.all([
+    resolveComparisonEndpoint(repoPath, target, fromValue, includeLocalChanges, false),
+    resolveComparisonEndpoint(repoPath, target, toValue, includeLocalChanges, true)
+  ]);
+  return { from, to };
+}
+
+function gitDiffEndpoints(comparison) {
+  return comparison.to.working
+    ? [comparison.from.revision]
+    : [comparison.from.revision, comparison.to.revision];
+}
+
+function parseCommitLog(output) {
+  if (!output) return [];
+  return output.split("\0").filter(Boolean).map((record) => {
+    const [hash, parents, author, authoredAt, subject] = record.split("\x1f");
+    return {
+      hash,
+      parents: parents ? parents.split(" ") : [],
+      author,
+      authoredAt,
+      subject
+    };
+  });
 }
 
 function git(args, cwd) {
@@ -466,9 +525,14 @@ async function routeApi(req, res, pathname) {
       next = {
         ...next,
         compareBranch: compareBranchForRepo(info, settings.compareBranch),
+        comparisonFrom: "diff-head",
+        comparisonTo: "current",
         selectedPath: null,
         expandedPaths: null
       };
+    } else if (patch.compareBranch && patch.compareBranch !== settings.compareBranch) {
+      next.comparisonFrom = "diff-head";
+      next.comparisonTo = "current";
     }
     await saveSettings(next);
     return json(res, 200, next);
@@ -509,6 +573,8 @@ async function routeApi(req, res, pathname) {
       const nextSettings = {
         ...settings,
         repoPath: existing.path,
+        comparisonFrom: "diff-head",
+        comparisonTo: "current",
         selectedPath: null,
         expandedPaths: null
       };
@@ -516,7 +582,41 @@ async function routeApi(req, res, pathname) {
       return json(res, 200, { ...(await repoInfo(existing.path)), settings: nextSettings, switchedWorktree: true });
     }
     await git(["checkout", branch], settings.repoPath);
-    return json(res, 200, { ...(await repoInfo(settings.repoPath)), settings });
+    const nextSettings = { ...settings, comparisonFrom: "diff-head", comparisonTo: "current" };
+    await saveSettings(nextSettings);
+    return json(res, 200, { ...(await repoInfo(settings.repoPath)), settings: nextSettings });
+  }
+  if (pathname === "/api/commit-graph" && req.method === "GET") {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const target = url.searchParams.get("target") || settings.compareBranch;
+    const [currentHead, diffHead, mergeBase, logOutput, statusOutput] = await Promise.all([
+      git(["rev-parse", "HEAD"], settings.repoPath),
+      git(["rev-parse", target], settings.repoPath),
+      gitOrNull(["merge-base", "HEAD", target], settings.repoPath),
+      git([
+        "log",
+        "--topo-order",
+        "--date-order",
+        "--max-count=250",
+        "-z",
+        "--format=%H%x1f%P%x1f%an%x1f%aI%x1f%s",
+        "HEAD",
+        target
+      ], settings.repoPath),
+      git(["status", "--porcelain=v1", "--untracked-files=all"], settings.repoPath)
+    ]);
+    const commits = parseCommitLog(logOutput);
+    const mergeBaseIndex = mergeBase ? commits.findIndex((commit) => commit.hash === mergeBase) : -1;
+    const visibleCommits = mergeBaseIndex >= 0 ? commits.slice(0, mergeBaseIndex + 21) : commits;
+    return json(res, 200, {
+      currentBranch: (await git(["branch", "--show-current"], settings.repoPath)) || "HEAD",
+      diffBranch: target,
+      currentHead,
+      diffHead,
+      mergeBase,
+      workingChanges: Boolean(statusOutput),
+      commits: visibleCommits
+    });
   }
   if (pathname === "/api/get-from-branch" && req.method === "POST") {
     const { paths } = await readBody(req);
@@ -546,14 +646,19 @@ async function routeApi(req, res, pathname) {
   if (pathname === "/api/diff" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const target = url.searchParams.get("target") || settings.compareBranch;
+    const fromValue = url.searchParams.get("from") || settings.comparisonFrom || "diff-head";
+    const toValue = url.searchParams.get("to") || settings.comparisonTo || "current";
     const includeLocalChanges = settings.includeLocalChanges !== false;
     const ignoreArgs = diffIgnoreArgs(settings);
+    const comparison = await resolveComparison(settings.repoPath, target, fromValue, toValue, includeLocalChanges);
+    const diffEndpoints = gitDiffEndpoints(comparison);
+    const includeWorking = comparison.to.working;
     const [branchNameStatus, branchNumstat, localStatus, fullNameStatus, fullNumstat] = await Promise.all([
-      git(["diff", "--name-status", "-M", ...ignoreArgs, `${target}..HEAD`], settings.repoPath),
-      git(["diff", "--numstat", "-M", ...ignoreArgs, `${target}..HEAD`], settings.repoPath),
-      includeLocalChanges ? git(["status", "--porcelain=v1", "--untracked-files=all", "-z"], settings.repoPath) : Promise.resolve(""),
-      includeLocalChanges ? git(["diff", "--name-status", "-M", ...ignoreArgs, target], settings.repoPath) : Promise.resolve(""),
-      includeLocalChanges ? git(["diff", "--numstat", "-M", ...ignoreArgs, target], settings.repoPath) : Promise.resolve("")
+      git(["diff", "--name-status", "-M", ...ignoreArgs, comparison.from.revision, comparison.to.working ? "HEAD" : comparison.to.revision], settings.repoPath),
+      git(["diff", "--numstat", "-M", ...ignoreArgs, comparison.from.revision, comparison.to.working ? "HEAD" : comparison.to.revision], settings.repoPath),
+      includeWorking ? git(["status", "--porcelain=v1", "--untracked-files=all", "-z"], settings.repoPath) : Promise.resolve(""),
+      includeWorking ? git(["diff", "--name-status", "-M", ...ignoreArgs, ...diffEndpoints], settings.repoPath) : Promise.resolve(""),
+      includeWorking ? git(["diff", "--numstat", "-M", ...ignoreArgs, ...diffEndpoints], settings.repoPath) : Promise.resolve("")
     ]);
     const files = mergeDiffFiles({
       branchNameStatus,
@@ -561,27 +666,31 @@ async function routeApi(req, res, pathname) {
       fullNameStatus,
       fullNumstat,
       localFiles: parsePorcelainStatus(localStatus),
-      includeLocalChanges
+      includeLocalChanges: includeWorking
     });
     await Promise.all(files.map(async (file) => {
       if (file.localOnly && file.localStatus === "??" && file.added === 0 && file.deleted === 0) {
         file.added = await workingTreeLineCount(settings.repoPath, file.path);
       }
     }));
-    return json(res, 200, { target, includeLocalChanges, files });
+    return json(res, 200, { target, includeLocalChanges: includeWorking, comparison, files });
   }
   if (pathname === "/api/file-diff" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const target = url.searchParams.get("target") || settings.compareBranch;
+    const fromValue = url.searchParams.get("from") || settings.comparisonFrom || "diff-head";
+    const toValue = url.searchParams.get("to") || settings.comparisonTo || "current";
     const filePath = url.searchParams.get("path");
     const oldPath = url.searchParams.get("oldPath");
     const force = url.searchParams.get("force") === "1";
     const includeLocalChanges = settings.includeLocalChanges !== false;
     if (!filePath) return json(res, 422, { error: "path is required" });
     const pathspec = oldPath ? [oldPath, filePath] : [filePath];
-    const diffBase = includeLocalChanges ? target : `${target}..HEAD`;
+    const comparison = await resolveComparison(settings.repoPath, target, fromValue, toValue, includeLocalChanges);
+    const includeWorking = comparison.to.working;
+    const diffEndpoints = gitDiffEndpoints(comparison);
     const ignoreArgs = diffIgnoreArgs(settings);
-    const localFiles = includeLocalChanges
+    const localFiles = includeWorking
       ? parsePorcelainStatus(await git(["status", "--porcelain=v1", "--untracked-files=all", "-z", "--", filePath], settings.repoPath))
       : [];
     const isUntracked = localFiles.some((file) => file.path === filePath && file.localStatus === "??");
@@ -595,14 +704,14 @@ async function routeApi(req, res, pathname) {
       }
       return json(res, 200, { target, path: filePath, lineCount, rows: addedRowsFromText(text), raw: text });
     }
-    const numstat = await git(["diff", "--numstat", "-M", ...ignoreArgs, diffBase, "--", ...pathspec], settings.repoPath);
+    const numstat = await git(["diff", "--numstat", "-M", ...ignoreArgs, ...diffEndpoints, "--", ...pathspec], settings.repoPath);
     const stats = parseNumstat(numstat).get(filePath);
     if (stats && stats.added == null && stats.deleted == null) {
       return json(res, 200, { target, path: filePath, oldPath, binary: true, rows: [] });
     }
     const [leftLines, rightLines] = await Promise.all([
-      blobLineCount(settings.repoPath, target, oldPath || filePath),
-      includeLocalChanges ? workingTreeLineCount(settings.repoPath, filePath) : blobLineCount(settings.repoPath, "HEAD", filePath)
+      blobLineCount(settings.repoPath, comparison.from.revision, oldPath || filePath),
+      includeWorking ? workingTreeLineCount(settings.repoPath, filePath) : blobLineCount(settings.repoPath, comparison.to.revision, filePath)
     ]);
     const lineCount = Math.max(leftLines, rightLines);
     if (!force && lineCount > fullDiffLineLimit) {
@@ -617,8 +726,8 @@ async function routeApi(req, res, pathname) {
       });
     }
     const contextLines = Math.max(lineCount, fullDiffLineLimit);
-    const output = await git(["diff", "--find-renames", ...ignoreArgs, `--unified=${contextLines}`, diffBase, "--", ...pathspec], settings.repoPath);
-    return json(res, 200, { target, path: filePath, oldPath, lineCount, rows: parseUnifiedDiff(output), raw: output });
+    const output = await git(["diff", "--find-renames", ...ignoreArgs, `--unified=${contextLines}`, ...diffEndpoints, "--", ...pathspec], settings.repoPath);
+    return json(res, 200, { target, path: filePath, oldPath, lineCount, comparison, rows: parseUnifiedDiff(output), raw: output });
   }
   return false;
 }

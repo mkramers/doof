@@ -493,7 +493,11 @@ async function refreshWorktrees() {
 
 async function refreshDiff(options = {}) {
   try {
-    const diff = await diffService.list(state.settings.compareBranch);
+    const diff = await diffService.list(
+      state.settings.compareBranch,
+      state.settings.comparisonFrom,
+      state.settings.comparisonTo
+    );
     const nextFilesSignature = fileListSignature(diff.files);
     const filesChanged = nextFilesSignature !== state.filesSignature;
     actions.setFiles(diff.files, nextFilesSignature);
@@ -562,6 +566,8 @@ async function selectFile(file, options = {}) {
   try {
     const diff = await diffService.file({
       target: state.settings.compareBranch,
+      from: state.settings.comparisonFrom,
+      to: state.settings.comparisonTo,
       path: file.path,
       oldPath: file.oldPath,
       force: options.forceFull || state.forceLoadedPaths[file.path]

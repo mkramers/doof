@@ -22,9 +22,17 @@ export const repositoryService = {
 };
 
 export const diffService = {
-  list: (target) => api(`/api/diff?target=${encodeURIComponent(target)}`),
-  file({ target, path, oldPath, force = false }) {
+  list(target, from, to) {
+    const query = new URLSearchParams({ target });
+    if (from) query.set("from", from);
+    if (to) query.set("to", to);
+    return api(`/api/diff?${query}`);
+  },
+  graph: (target) => api(`/api/commit-graph?target=${encodeURIComponent(target)}`),
+  file({ target, from, to, path, oldPath, force = false }) {
     const query = new URLSearchParams({ target, path });
+    if (from) query.set("from", from);
+    if (to) query.set("to", to);
     if (oldPath) query.set("oldPath", oldPath);
     if (force) query.set("force", "1");
     return api(`/api/file-diff?${query}`);
