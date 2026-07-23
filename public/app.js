@@ -664,7 +664,10 @@ async function refreshDiff(options = {}) {
     }
     actions.setFiles(diff.files, nextFilesSignature);
     renderGlobalDiffCount();
-    if (state.settings.fileView === "tree" && (options.expandAllFiles || !Array.isArray(state.settings.expandedPaths))) {
+    if (
+      state.settings.fileView === "tree"
+      && (filesChanged || options.expandAllFiles || !Array.isArray(state.settings.expandedPaths))
+    ) {
       const expandedPaths = allFolderPaths();
       actions.patchSettings({ expandedPaths });
       if (options.expandAllFiles) patchSettings({ expandedPaths }).catch(showError);
