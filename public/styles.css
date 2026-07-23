@@ -473,7 +473,6 @@ input {
   background: #111318;
 }
 
-#resizer:hover,
 body.resizing #resizer {
   background: var(--accent);
 }
@@ -550,10 +549,7 @@ body.resizing #resizer {
   border-top: 1px solid var(--line);
 }
 
-.commit-graph-resizer:hover,
-body.resizing-commit-graph .commit-graph-resizer,
-body.resizing-commit-graph-corner .commit-graph-resizer,
-body.resizing-commit-graph-corner #resizer {
+body.resizing-commit-graph .commit-graph-resizer {
   background: var(--accent);
 }
 
@@ -586,12 +582,6 @@ body.resizing-commit-graph-corner #resizer {
     1px 1px / 4px 4px;
   color: var(--muted);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-
-.commit-graph-corner-resizer:hover::after,
-body.resizing-commit-graph-corner .commit-graph-corner-resizer::after {
-  color: var(--accent);
-  border-color: var(--accent);
 }
 
 .commit-graph-header {
