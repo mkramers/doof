@@ -178,8 +178,10 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
   diff-scroll state with Back/Forward restoration.
 - Origin sync status for visible branches and branch palette entries.
 - Repository, current branch, and compare branch selectors.
-- Collapsible CURRENT/DIFF commit topology with two selectable comparison
-  endpoints, single-commit inspection, and common range shortcuts.
+- Resizable CURRENT/DIFF commit topology below the file tree, with first-parent
+  single-commit and contiguous multi-commit selection, a floating view via
+  `Cmd+Shift+G` / `Ctrl+Shift+G`, fuzzy search via `Cmd+F` / `Ctrl+F`, and
+  common range shortcuts.
 - Branch checkout with Git worktree awareness.
 - Tree and flat changed-file views with persisted folder expansion.
 - Multi-select and whole-file restore from the compare branch.

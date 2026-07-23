@@ -536,9 +536,9 @@ body.resizing #resizer {
   border-bottom: 0;
 }
 
-.commit-graph-panel.minimized .comparison-endpoints,
 .commit-graph-panel.minimized .commit-graph-macros,
 .commit-graph-panel.minimized .commit-graph-maximize,
+.commit-graph-panel.minimized .commit-graph-search,
 .commit-graph-panel.minimized .commit-graph-list {
   display: none;
 }
@@ -560,14 +560,23 @@ body.resizing-commit-graph .commit-graph-resizer {
   display: none;
 }
 
-.commit-graph-maximized .file-list {
-  display: none;
-}
-
 .commit-graph-maximized .commit-graph-panel {
-  flex: 1 1 auto;
+  position: fixed;
+  inset: clamp(24px, 6vh, 64px) clamp(28px, 6vw, 96px);
+  z-index: 150;
+  width: auto;
+  height: auto;
+  flex: none;
   min-height: 0;
   max-height: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: 0 0 0 100vmax rgba(7, 9, 12, 0.72), 0 24px 70px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.commit-graph-maximized .commit-graph-content {
+  min-width: 680px;
 }
 
 .commit-graph-header {
@@ -575,7 +584,8 @@ body.resizing-commit-graph .commit-graph-resizer {
   padding: 6px 10px;
   display: grid;
   grid-template-areas:
-    "endpoints maximize minimize"
+    "title maximize minimize"
+    "search search search"
     "macros macros macros";
   grid-template-columns: minmax(0, 1fr) 28px 28px;
   align-items: center;
@@ -585,30 +595,55 @@ body.resizing-commit-graph .commit-graph-resizer {
 }
 
 .commit-graph-title {
-  display: none;
   grid-area: title;
   font-size: 12px;
 }
 
-.commit-graph-panel.minimized .commit-graph-title {
-  display: block;
-}
-
-.comparison-endpoints {
-  grid-area: endpoints;
-  min-width: 0;
+.commit-graph-search {
+  grid-area: search;
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: var(--muted);
+  gap: 6px;
+}
+
+.commit-graph-search.hidden {
+  display: none;
+}
+
+.commit-graph-search input {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  outline: none;
+  background: #171a20;
+  color: var(--text);
+  padding: 4px 8px;
   font-size: 11px;
 }
 
-.comparison-endpoints strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.commit-graph-search input:focus {
+  border-color: var(--accent);
+}
+
+.commit-graph-search span {
+  color: var(--muted);
+  font-size: 10px;
   white-space: nowrap;
+}
+
+.commit-graph-search button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.commit-graph-search button:hover {
   color: var(--text);
 }
 
@@ -630,8 +665,7 @@ body.resizing-commit-graph .commit-graph-resizer {
   grid-area: minimize;
 }
 
-.commit-graph-macros button,
-.commit-pin {
+.commit-graph-macros button {
   border: 1px solid var(--line);
   border-radius: 5px;
   background: #20242b;
@@ -646,8 +680,7 @@ body.resizing-commit-graph .commit-graph-resizer {
   font-size: 11px;
 }
 
-.commit-graph-macros button:hover,
-.commit-pin:hover {
+.commit-graph-macros button:hover {
   background: #314052;
   color: var(--text);
 }
@@ -697,8 +730,12 @@ body.resizing-commit-graph .commit-graph-resizer {
 
 .commit-row:hover,
 .commit-row:focus-visible,
-.commit-row.endpoint-selected {
+.commit-row.commit-selected {
   background: rgba(80, 102, 132, 0.22);
+}
+
+.commit-row.commit-search-miss {
+  opacity: 0.32;
 }
 
 .commit-row.merge-base-row {
@@ -769,25 +806,6 @@ body.resizing-commit-graph .commit-graph-resizer {
   color: var(--muted);
   font-size: 10px;
   white-space: nowrap;
-}
-
-.commit-pins {
-  display: inline-flex;
-  gap: 3px;
-  opacity: 0;
-}
-
-.commit-row:hover .commit-pins,
-.commit-row:focus-within .commit-pins {
-  opacity: 1;
-}
-
-.commit-pin {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  font-size: 10px;
-  font-weight: 760;
 }
 
 .commit-graph-empty {

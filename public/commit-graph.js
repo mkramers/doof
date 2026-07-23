@@ -3,7 +3,8 @@ import {
   commitGraphLaneWidth,
   commitGraphRowHeight,
   commitsBetweenHeadAndBase,
-  layoutCommitGraph
+  layoutCommitGraph,
+  updateCommitSelection
 } from "./commit-graph-layout.js";
 import { state } from "./state.js";
 
@@ -12,6 +13,7 @@ const currentBranchColor = laneColors[0];
 const diffBranchColor = laneColors[1];
 let callbacks = {
   selectComparison: async () => {},
+  selectCommits: async () => {},
   showError: () => {}
 };
 
@@ -21,7 +23,6 @@ export function configureCommitGraph(nextCallbacks) {
 
 export function renderCommitGraph() {
   const graph = state.commitGraph;
-  renderEndpointLabels(graph);
   els.currentChangesRangeButton.disabled = !graph?.mergeBase;
   els.diffChangesRangeButton.disabled = !graph?.mergeBase;
   els.workingChangesRangeButton.disabled = !graph?.workingChanges;
@@ -56,6 +57,7 @@ export function renderCommitGraph() {
   if (graph.workingChanges) content.append(workingTreeRow(graph, graphWidth));
   layout.rows.forEach((row) => content.append(commitRow(row, graph, graphWidth, branchCommits)));
   els.commitGraphList.append(content);
+  renderSearchState(graph);
 }
 
 function graphSvg(layout, width, topOffset, graph, branchCommits) {
@@ -94,7 +96,7 @@ function workingTreeRow(graph, graphWidth) {
   const row = document.createElement("div");
   row.tabIndex = 0;
   row.setAttribute("role", "button");
-  row.className = `commit-row working-tree-row ${selectedEndpoint("working", graph) ? "endpoint-selected" : ""}`;
+  row.className = "commit-row working-tree-row";
   row.style.paddingLeft = `${graphWidth}px`;
   const node = document.createElement("span");
   node.className = "commit-node working-node";
@@ -118,7 +120,11 @@ function commitRow(layoutRow, graph, graphWidth, branchCommits) {
   const row = document.createElement("div");
   row.setAttribute("role", "button");
   row.className = "commit-row";
-  if (selectedEndpoint(commit.hash, graph)) row.classList.add("endpoint-selected");
+  const selected = state.selectedCommitHashes.includes(commit.hash);
+  if (selected) row.classList.add("commit-selected");
+  if (state.commitGraphSearchQuery && !commitMatchesQuery(commit, state.commitGraphSearchQuery)) {
+    row.classList.add("commit-search-miss");
+  }
   if (commit.hash === graph.mergeBase) row.classList.add("merge-base-row");
   row.style.paddingLeft = `${graphWidth}px`;
 
@@ -127,7 +133,7 @@ function commitRow(layoutRow, graph, graphWidth, branchCommits) {
   node.style.left = `${laneX(lane) - 5}px`;
   const color = commitColor(layoutRow, branchCommits);
   node.style.borderColor = color;
-  node.style.background = selectedEndpoint(commit.hash, graph) ? color : "var(--panel)";
+  node.style.background = selected ? color : "var(--panel)";
   const subject = document.createElement("strong");
   subject.className = "commit-subject";
   subject.textContent = commit.subject || "(no commit message)";
@@ -139,38 +145,32 @@ function commitRow(layoutRow, graph, graphWidth, branchCommits) {
   const meta = document.createElement("span");
   meta.className = "commit-meta";
   meta.textContent = `${shortHash(commit.hash)} · ${relativeDate(commit.authoredAt)}`;
-  const pins = document.createElement("span");
-  pins.className = "commit-pins";
-  pins.append(endpointButton("A", "Set as first comparison endpoint", () => callbacks.selectComparison(commit.hash, null)));
-  pins.append(endpointButton("B", "Set as second comparison endpoint", () => callbacks.selectComparison(null, commit.hash)));
-  row.append(node, subject, decorations, meta, pins);
+  row.append(node, subject, decorations, meta);
   row.title = `${commit.subject}\n${commit.hash}\n${commit.author}`;
   row.tabIndex = commit.parents[0] ? 0 : -1;
   row.classList.toggle("commit-row-disabled", !commit.parents[0]);
-  row.addEventListener("click", () => {
-    if (commit.parents[0]) callbacks.selectComparison(commit.parents[0], commit.hash);
+  row.addEventListener("click", (event) => {
+    if (commit.parents[0]) selectCommit(graph, commit.hash, event);
   });
   row.addEventListener("keydown", (event) => {
     if ((event.key === "Enter" || event.key === " ") && commit.parents[0]) {
       event.preventDefault();
-      callbacks.selectComparison(commit.parents[0], commit.hash);
+      selectCommit(graph, commit.hash, event);
     }
   });
   return row;
 }
 
-function endpointButton(label, title, onClick) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "commit-pin";
-  button.textContent = label;
-  button.title = title;
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    onClick();
-  });
-  return button;
+function selectCommit(graph, hash, event) {
+  const mode = event.shiftKey ? "range" : event.metaKey || event.ctrlKey ? "toggle" : "single";
+  const selection = updateCommitSelection(
+    graph.commits,
+    state.selectedCommitHashes,
+    state.commitSelectionAnchor,
+    hash,
+    mode
+  );
+  if (selection?.changed) callbacks.selectCommits(selection);
 }
 
 function branchTag(label, kind) {
@@ -180,35 +180,27 @@ function branchTag(label, kind) {
   return tag;
 }
 
-function renderEndpointLabels(graph) {
-  els.comparisonFromLabel.textContent = endpointLabel(state.settings?.comparisonFrom || "diff-head", graph, false);
-  els.comparisonToLabel.textContent = endpointLabel(state.settings?.comparisonTo || "current", graph, true);
+function renderSearchState(graph) {
+  const query = state.commitGraphSearchQuery;
+  els.commitGraphSearch.classList.toggle("hidden", !state.commitGraphSearchOpen);
+  if (els.commitGraphSearchInput.value !== query) els.commitGraphSearchInput.value = query;
+  if (!query) {
+    els.commitGraphSearchCount.textContent = "";
+    return;
+  }
+  const matches = graph.commits.filter((commit) => commitMatchesQuery(commit, query)).length;
+  els.commitGraphSearchCount.textContent = `${matches} match${matches === 1 ? "" : "es"}`;
 }
 
-function endpointLabel(endpoint, graph, isTo) {
-  if (endpoint === "diff-head") return "DIFF HEAD";
-  if (endpoint === "current-head") return "CURRENT HEAD";
-  if (endpoint === "merge-base") return "Common ancestor";
-  if (endpoint === "working") return "Working tree";
-  if (endpoint === "current") return state.settings?.includeLocalChanges === false ? "CURRENT HEAD" : "Working tree";
-  const commit = graph?.commits.find((item) => item.hash === endpoint);
-  return commit ? `${shortHash(commit.hash)} ${commit.subject}` : isTo ? "Selected commit" : "Selected base";
-}
-
-function selectedEndpoint(hash, graph) {
-  const from = endpointHash(state.settings?.comparisonFrom || "diff-head", graph);
-  const to = endpointHash(state.settings?.comparisonTo || "current", graph);
-  return hash === from || hash === to;
-}
-
-function endpointHash(endpoint, graph) {
-  if (!graph) return null;
-  if (endpoint === "diff-head") return graph.diffHead;
-  if (endpoint === "current-head") return graph.currentHead;
-  if (endpoint === "merge-base") return graph.mergeBase;
-  if (endpoint === "working") return "working";
-  if (endpoint === "current") return state.settings?.includeLocalChanges === false ? graph.currentHead : "working";
-  return endpoint;
+function commitMatchesQuery(commit, query) {
+  const text = `${commit.subject} ${commit.author} ${commit.hash}`.toLowerCase();
+  let cursor = 0;
+  for (const character of query.trim().toLowerCase()) {
+    cursor = text.indexOf(character, cursor);
+    if (cursor < 0) return false;
+    cursor += 1;
+  }
+  return true;
 }
 
 function laneX(lane) {

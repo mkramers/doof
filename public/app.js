@@ -93,6 +93,7 @@ configureDiffViewer({
 
 configureCommitGraph({
   selectComparison,
+  selectCommits,
   showError
 });
 
@@ -541,6 +542,7 @@ function setCommitGraphVisibility(open) {
   els.minimizeCommitGraphButton.setAttribute("aria-label", open ? "Minimize commit graph" : "Restore commit graph");
   if (!open) {
     setCommitGraphMaximized(false);
+    closeCommitGraphSearch();
     actions.setCommitGraph(null);
   }
 }
@@ -559,20 +561,50 @@ function setCommitGraphMaximized(maximized) {
   actions.setCommitGraphMaximized(maximized);
   els.sidebar.classList.toggle("commit-graph-maximized", maximized);
   els.maximizeCommitGraphButton.setAttribute("aria-pressed", String(maximized));
-  els.maximizeCommitGraphButton.setAttribute("aria-label", maximized ? "Restore commit graph split" : "Maximize commit graph");
-  els.maximizeCommitGraphButton.title = `${maximized ? "Restore commit graph split" : "Maximize commit graph"} (Cmd+Shift+G)`;
+  els.maximizeCommitGraphButton.setAttribute("aria-label", maximized ? "Restore commit graph split" : "Open floating commit graph");
+  els.maximizeCommitGraphButton.title = `${maximized ? "Restore commit graph split" : "Open floating commit graph"} (Cmd+Shift+G)`;
 }
 
-async function selectComparison(from, to, history = "push") {
+async function selectCommits(selection) {
+  actions.setCommitSelection(selection.hashes, selection.anchor);
+  renderCommitGraph();
+  if (!selection.hashes.length) {
+    await selectComparison("diff-head", "current", "push", { preserveCommitSelection: true });
+    return;
+  }
+  await selectComparison(selection.from, selection.to, "push", { preserveCommitSelection: true });
+}
+
+async function selectComparison(from, to, history = "push", options = {}) {
   const comparisonFrom = from || state.settings.comparisonFrom || "diff-head";
   const comparisonTo = to || state.settings.comparisonTo || "current";
-  if (comparisonFrom === state.settings.comparisonFrom && comparisonTo === state.settings.comparisonTo) return;
+  if (!options.preserveCommitSelection) actions.setCommitSelection([], null);
+  if (comparisonFrom === state.settings.comparisonFrom && comparisonTo === state.settings.comparisonTo) {
+    renderCommitGraph();
+    return;
+  }
   actions.patchSettings({ comparisonFrom, comparisonTo });
   renderCommitGraph();
   await patchSettings({ comparisonFrom, comparisonTo });
   await refreshDiff();
   renderCommitGraph();
   syncUrlState(history);
+}
+
+function showCommitGraphSearch() {
+  actions.setCommitGraphSearch(true, state.commitGraphSearchQuery);
+  els.commitGraphSearch.classList.remove("hidden");
+  requestAnimationFrame(() => {
+    els.commitGraphSearchInput.focus();
+    els.commitGraphSearchInput.select();
+  });
+}
+
+function closeCommitGraphSearch() {
+  actions.setCommitGraphSearch(false, "");
+  els.commitGraphSearch.classList.add("hidden");
+  els.commitGraphSearchInput.value = "";
+  if (state.commitGraph) renderCommitGraph();
 }
 
 async function refreshWorktrees() {
@@ -944,9 +976,24 @@ async function checkoutBranch(branch) {
 document.addEventListener("keydown", async (event) => {
   const target = event.target;
   const textEntry = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  if (event.key === "Escape" && state.commitGraphSearchOpen) {
+    event.preventDefault();
+    closeCommitGraphSearch();
+    return;
+  }
+  if (event.key === "Escape" && state.commitGraphMaximized) {
+    event.preventDefault();
+    setCommitGraphMaximized(false);
+    return;
+  }
   if ((event.metaKey || event.ctrlKey) && event.key === ",") {
     event.preventDefault();
     openSettingsDialog();
+    return;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f" && state.commitGraphOpen) {
+    event.preventDefault();
+    showCommitGraphSearch();
     return;
   }
   if ((event.metaKey || event.ctrlKey) && event.key === "." && !textEntry && state.selectedPath) {
@@ -1074,6 +1121,11 @@ els.ignoreOptionsButton.addEventListener("click", (event) => {
 });
 els.maximizeCommitGraphButton.addEventListener("click", toggleCommitGraphMaximized);
 els.minimizeCommitGraphButton.addEventListener("click", openCommitGraph);
+els.commitGraphSearchInput.addEventListener("input", () => {
+  actions.setCommitGraphSearch(true, els.commitGraphSearchInput.value);
+  renderCommitGraph();
+});
+els.closeCommitGraphSearchButton.addEventListener("click", closeCommitGraphSearch);
 els.defaultRangeButton.addEventListener("click", () => selectComparison("diff-head", "current"));
 els.branchHeadsRangeButton.addEventListener("click", () => selectComparison("diff-head", "current-head"));
 els.currentChangesRangeButton.addEventListener("click", () => selectComparison("merge-base", "current-head"));

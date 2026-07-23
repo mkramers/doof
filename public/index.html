@@ -49,10 +49,10 @@
         <section id="commitGraphPanel" class="commit-graph-panel minimized" aria-label="Commit graph">
           <header class="commit-graph-header">
             <strong class="commit-graph-title">Commits</strong>
-            <div class="comparison-endpoints">
-              <strong id="comparisonFromLabel">DIFF HEAD</strong>
-              <span>→</span>
-              <strong id="comparisonToLabel">Working tree</strong>
+            <div id="commitGraphSearch" class="commit-graph-search hidden">
+              <input id="commitGraphSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Search commits">
+              <span id="commitGraphSearchCount"></span>
+              <button id="closeCommitGraphSearchButton" type="button" title="Close commit search" aria-label="Close commit search">×</button>
             </div>
             <div class="commit-graph-macros" aria-label="Commit range shortcuts">
               <button id="defaultRangeButton" type="button" title="DIFF HEAD to the current working state">Default</button>
@@ -61,7 +61,7 @@
               <button id="diffChangesRangeButton" type="button" title="Common ancestor to DIFF HEAD">Diff changes</button>
               <button id="workingChangesRangeButton" type="button" title="CURRENT HEAD to the working tree">Working changes</button>
             </div>
-            <button id="maximizeCommitGraphButton" class="toolbar-icon-button commit-graph-maximize" type="button" title="Maximize commit graph (Cmd+Shift+G)" aria-label="Maximize commit graph" aria-pressed="false">⛶</button>
+            <button id="maximizeCommitGraphButton" class="toolbar-icon-button commit-graph-maximize" type="button" title="Open floating commit graph (Cmd+Shift+G)" aria-label="Open floating commit graph" aria-pressed="false">⛶</button>
             <button id="minimizeCommitGraphButton" class="toolbar-icon-button commit-graph-minimize" type="button" title="Restore commit graph" aria-label="Restore commit graph">⌃</button>
           </header>
           <div id="commitGraphList" class="commit-graph-list"></div>

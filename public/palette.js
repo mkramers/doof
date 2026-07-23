@@ -165,7 +165,7 @@ function commandDefinitions() {
     { id: "toggleCommitGraph", label: state.commitGraphOpen ? "Minimize commit graph" : "Show commit graph", meta: "History", keywords: "commits revisions range topology", run: callbacks.commands.toggleCommitGraph },
     {
       id: "toggleCommitGraphMaximized",
-      label: state.commitGraphMaximized ? "Restore commit graph split" : "Maximize commit graph",
+      label: state.commitGraphMaximized ? "Restore commit graph split" : "Open floating commit graph",
       meta: "Cmd+Shift+G",
       keywords: "history commits enlarge fullscreen sidebar",
       run: callbacks.commands.toggleCommitGraphMaximized

@@ -19,6 +19,10 @@ export function createInitialState(overrides = {}) {
     commitGraph: null,
     commitGraphOpen: false,
     commitGraphMaximized: false,
+    selectedCommitHashes: [],
+    commitSelectionAnchor: null,
+    commitGraphSearchOpen: false,
+    commitGraphSearchQuery: "",
     selectedBranchIndex: 0,
     selectedPaletteAction: "diff",
     paletteMode: "diff",
@@ -108,6 +112,18 @@ export function reduceState(current, action) {
       return { ...current, commitGraphOpen: action.open };
     case "commit-graph/maximized":
       return { ...current, commitGraphMaximized: action.maximized };
+    case "commit-graph/selection-set":
+      return {
+        ...current,
+        selectedCommitHashes: action.hashes,
+        commitSelectionAnchor: action.anchor
+      };
+    case "commit-graph/search-set":
+      return {
+        ...current,
+        commitGraphSearchOpen: action.open,
+        commitGraphSearchQuery: action.query
+      };
     case "test/reset":
       return createInitialState(action.state);
     default:
@@ -154,7 +170,9 @@ export const actions = {
   patchPalette: (patch) => store.dispatch({ type: "palette/patched", patch }),
   setCommitGraph: (graph) => store.dispatch({ type: "commit-graph/loaded", graph }),
   setCommitGraphOpen: (open) => store.dispatch({ type: "commit-graph/toggled", open }),
-  setCommitGraphMaximized: (maximized) => store.dispatch({ type: "commit-graph/maximized", maximized })
+  setCommitGraphMaximized: (maximized) => store.dispatch({ type: "commit-graph/maximized", maximized }),
+  setCommitSelection: (hashes, anchor) => store.dispatch({ type: "commit-graph/selection-set", hashes, anchor }),
+  setCommitGraphSearch: (open, query = "") => store.dispatch({ type: "commit-graph/search-set", open, query })
 };
 
 export const selectors = {
