@@ -564,10 +564,10 @@ body.resizing-commit-graph-corner #resizer {
 .commit-graph-corner-resizer {
   position: absolute;
   z-index: 4;
-  top: -5px;
+  top: -6px;
   right: 0;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   cursor: nesw-resize;
   touch-action: none;
 }
@@ -575,16 +575,22 @@ body.resizing-commit-graph-corner #resizer {
 .commit-graph-corner-resizer::after {
   content: "";
   position: absolute;
-  right: 3px;
+  right: 2px;
   top: 3px;
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid var(--muted);
-  border-right: 2px solid var(--muted);
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background:
+    radial-gradient(circle, currentColor 1px, transparent 1.3px)
+    1px 1px / 4px 4px;
+  color: var(--muted);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .commit-graph-corner-resizer:hover::after,
 body.resizing-commit-graph-corner .commit-graph-corner-resizer::after {
+  color: var(--accent);
   border-color: var(--accent);
 }
 
