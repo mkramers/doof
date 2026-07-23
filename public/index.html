@@ -45,6 +45,26 @@
           </div>
         </header>
         <nav id="fileList" class="file-list"></nav>
+        <div id="commitGraphResizer" class="commit-graph-resizer hidden" title="Resize commit graph"></div>
+        <section id="commitGraphPanel" class="commit-graph-panel hidden" aria-label="Commit graph">
+          <header class="commit-graph-header">
+            <div class="comparison-endpoints">
+              <strong id="comparisonFromLabel">DIFF HEAD</strong>
+              <span>→</span>
+              <strong id="comparisonToLabel">Working tree</strong>
+            </div>
+            <div class="commit-graph-macros" aria-label="Commit range shortcuts">
+              <button id="defaultRangeButton" type="button" title="DIFF HEAD to the current working state">Default</button>
+              <button id="branchHeadsRangeButton" type="button" title="DIFF HEAD to CURRENT HEAD">Branch heads</button>
+              <button id="currentChangesRangeButton" type="button" title="Common ancestor to CURRENT HEAD">Current changes</button>
+              <button id="diffChangesRangeButton" type="button" title="Common ancestor to DIFF HEAD">Diff changes</button>
+              <button id="workingChangesRangeButton" type="button" title="CURRENT HEAD to the working tree">Working changes</button>
+            </div>
+            <button id="maximizeCommitGraphButton" class="toolbar-icon-button commit-graph-maximize" type="button" title="Maximize commit graph (Cmd+Shift+G)" aria-label="Maximize commit graph" aria-pressed="false">⛶</button>
+            <button id="closeCommitGraphButton" class="toolbar-icon-button commit-graph-close" type="button" title="Close commit graph" aria-label="Close commit graph">×</button>
+          </header>
+          <div id="commitGraphList" class="commit-graph-list"></div>
+        </section>
       </aside>
       <div id="resizer" title="Resize sidebar"></div>
       <main id="main">
@@ -71,24 +91,6 @@
             <button id="settingsButton" class="toolbar-icon-button" title="Open settings (Cmd+,)" aria-label="Open settings">⚙</button>
           </div>
         </header>
-        <section id="commitGraphPanel" class="commit-graph-panel hidden" aria-label="Commit graph">
-          <header class="commit-graph-header">
-            <div class="comparison-endpoints">
-              <strong id="comparisonFromLabel">DIFF HEAD</strong>
-              <span>→</span>
-              <strong id="comparisonToLabel">Working tree</strong>
-            </div>
-            <div class="commit-graph-macros" aria-label="Commit range shortcuts">
-              <button id="defaultRangeButton" type="button" title="DIFF HEAD to the current working state">Default</button>
-              <button id="branchHeadsRangeButton" type="button" title="DIFF HEAD to CURRENT HEAD">Branch heads</button>
-              <button id="currentChangesRangeButton" type="button" title="Common ancestor to CURRENT HEAD">Current changes</button>
-              <button id="diffChangesRangeButton" type="button" title="Common ancestor to DIFF HEAD">Diff changes</button>
-              <button id="workingChangesRangeButton" type="button" title="CURRENT HEAD to the working tree">Working changes</button>
-            </div>
-            <button id="closeCommitGraphButton" class="toolbar-icon-button" type="button" title="Close commit graph" aria-label="Close commit graph">×</button>
-          </header>
-          <div id="commitGraphList" class="commit-graph-list"></div>
-        </section>
         <section id="diffPanel" class="diff-panel empty">
           <div class="empty-state">No file selected</div>
         </section>

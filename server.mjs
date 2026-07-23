@@ -39,7 +39,8 @@ const defaultSettings = {
   ignoreLineEndings: false,
   ignoreBlankLines: false,
   swapDiffSides: false,
-  sidebarWidth: 330
+  sidebarWidth: 330,
+  commitGraphHeight: 300
 };
 
 const mimeTypes = {

@@ -12,6 +12,7 @@ export async function patchSettings(patch) {
 export function applySettings() {
   document.documentElement.dataset.theme = state.settings.theme || "darcula";
   document.documentElement.style.setProperty("--sidebar-width", `${state.settings.sidebarWidth}px`);
+  document.documentElement.style.setProperty("--commit-graph-height", `${state.settings.commitGraphHeight || 300}px`);
   document.querySelectorAll("input[name=fileView]").forEach((input) => {
     input.checked = input.value === state.settings.fileView;
   });

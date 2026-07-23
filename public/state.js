@@ -18,6 +18,7 @@ export function createInitialState(overrides = {}) {
     diffScrollTop: 0,
     commitGraph: null,
     commitGraphOpen: false,
+    commitGraphMaximized: false,
     selectedBranchIndex: 0,
     selectedPaletteAction: "diff",
     paletteMode: "diff",
@@ -105,6 +106,8 @@ export function reduceState(current, action) {
       return { ...current, commitGraph: action.graph };
     case "commit-graph/toggled":
       return { ...current, commitGraphOpen: action.open };
+    case "commit-graph/maximized":
+      return { ...current, commitGraphMaximized: action.maximized };
     case "test/reset":
       return createInitialState(action.state);
     default:
@@ -150,7 +153,8 @@ export const actions = {
   setForceLoadedPaths: (paths) => store.dispatch({ type: "diff/force-paths-set", paths }),
   patchPalette: (patch) => store.dispatch({ type: "palette/patched", patch }),
   setCommitGraph: (graph) => store.dispatch({ type: "commit-graph/loaded", graph }),
-  setCommitGraphOpen: (open) => store.dispatch({ type: "commit-graph/toggled", open })
+  setCommitGraphOpen: (open) => store.dispatch({ type: "commit-graph/toggled", open }),
+  setCommitGraphMaximized: (maximized) => store.dispatch({ type: "commit-graph/maximized", maximized })
 };
 
 export const selectors = {

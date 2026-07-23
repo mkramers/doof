@@ -64,6 +64,7 @@ configurePalette({
     chooseCurrentBranch: () => openPalette("current"),
     chooseDiffBranch: () => openPalette("diff"),
     toggleCommitGraph: openCommitGraph,
+    toggleCommitGraphMaximized,
     toggleLocalChanges,
     toggleAutoRefresh,
     toggleSwapSides,
@@ -534,8 +535,30 @@ function closeCommitGraph() {
 function setCommitGraphVisibility(open) {
   actions.setCommitGraphOpen(open);
   els.commitGraphPanel.classList.toggle("hidden", !open);
+  els.commitGraphResizer.classList.toggle("hidden", !open);
   els.commitGraphButton.classList.toggle("active", open);
-  if (!open) actions.setCommitGraph(null);
+  if (!open) {
+    setCommitGraphMaximized(false);
+    actions.setCommitGraph(null);
+  }
+}
+
+async function toggleCommitGraphMaximized() {
+  if (!state.commitGraphOpen) {
+    setCommitGraphVisibility(true);
+    renderCommitGraph();
+    await refreshCommitGraph();
+    syncUrlState("replace");
+  }
+  setCommitGraphMaximized(!state.commitGraphMaximized);
+}
+
+function setCommitGraphMaximized(maximized) {
+  actions.setCommitGraphMaximized(maximized);
+  els.sidebar.classList.toggle("commit-graph-maximized", maximized);
+  els.maximizeCommitGraphButton.setAttribute("aria-pressed", String(maximized));
+  els.maximizeCommitGraphButton.setAttribute("aria-label", maximized ? "Restore commit graph split" : "Maximize commit graph");
+  els.maximizeCommitGraphButton.title = `${maximized ? "Restore commit graph split" : "Maximize commit graph"} (Cmd+Shift+G)`;
 }
 
 async function selectComparison(from, to, history = "push") {
@@ -933,6 +956,11 @@ document.addEventListener("keydown", async (event) => {
     }
     return;
   }
+  if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "g") {
+    event.preventDefault();
+    await toggleCommitGraphMaximized();
+    return;
+  }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
     openPalette();
@@ -1043,6 +1071,7 @@ els.ignoreOptionsButton.addEventListener("click", (event) => {
   if (wasHidden) positionIgnoreOptionsMenu();
 });
 els.commitGraphButton.addEventListener("click", openCommitGraph);
+els.maximizeCommitGraphButton.addEventListener("click", toggleCommitGraphMaximized);
 els.closeCommitGraphButton.addEventListener("click", closeCommitGraph);
 els.defaultRangeButton.addEventListener("click", () => selectComparison("diff-head", "current"));
 els.branchHeadsRangeButton.addEventListener("click", () => selectComparison("diff-head", "current-head"));
@@ -1172,6 +1201,31 @@ els.resizer.addEventListener("pointerup", async (event) => {
   document.body.classList.remove("resizing");
   els.resizer.releasePointerCapture(event.pointerId);
   await patchSettings({ sidebarWidth: state.settings.sidebarWidth });
+});
+
+let commitGraphResizeStartY = 0;
+let commitGraphResizeStartHeight = 0;
+els.commitGraphResizer.addEventListener("pointerdown", (event) => {
+  commitGraphResizeStartY = event.clientY;
+  commitGraphResizeStartHeight = els.commitGraphPanel.getBoundingClientRect().height;
+  document.body.classList.add("resizing-commit-graph");
+  els.commitGraphResizer.setPointerCapture(event.pointerId);
+});
+
+els.commitGraphResizer.addEventListener("pointermove", (event) => {
+  if (!document.body.classList.contains("resizing-commit-graph")) return;
+  const headerHeight = els.sidebar.querySelector(".sidebar-header").getBoundingClientRect().height;
+  const maximumHeight = Math.max(150, els.sidebar.clientHeight - headerHeight - 102);
+  const height = Math.max(150, Math.min(maximumHeight, commitGraphResizeStartHeight + commitGraphResizeStartY - event.clientY));
+  actions.patchSettings({ commitGraphHeight: Math.round(height) });
+  applySettings();
+});
+
+els.commitGraphResizer.addEventListener("pointerup", async (event) => {
+  if (!document.body.classList.contains("resizing-commit-graph")) return;
+  document.body.classList.remove("resizing-commit-graph");
+  els.commitGraphResizer.releasePointerCapture(event.pointerId);
+  await patchSettings({ commitGraphHeight: state.settings.commitGraphHeight });
 });
 
 mountToolbarIcons();

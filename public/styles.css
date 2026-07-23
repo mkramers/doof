@@ -515,12 +515,11 @@ body.resizing #resizer {
 }
 
 .commit-graph-panel {
-  flex: 0 0 min(36vh, 320px);
-  min-height: 190px;
+  flex: 0 0 var(--commit-graph-height, 300px);
+  min-height: 150px;
+  max-height: calc(100% - 228px);
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
   background: #15181e;
 }
 
@@ -528,19 +527,50 @@ body.resizing #resizer {
   display: none;
 }
 
+.commit-graph-resizer {
+  flex: 0 0 6px;
+  cursor: row-resize;
+  background: #111318;
+  border-top: 1px solid var(--line);
+}
+
+.commit-graph-resizer:hover,
+body.resizing-commit-graph .commit-graph-resizer {
+  background: var(--accent);
+}
+
+.commit-graph-resizer.hidden,
+.commit-graph-maximized .commit-graph-resizer {
+  display: none;
+}
+
+.commit-graph-maximized .file-list {
+  display: none;
+}
+
+.commit-graph-maximized .commit-graph-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
 .commit-graph-header {
-  min-height: 42px;
+  min-height: 76px;
   padding: 6px 10px;
-  display: flex;
+  display: grid;
+  grid-template-areas:
+    "endpoints maximize close"
+    "macros macros macros";
+  grid-template-columns: minmax(0, 1fr) 28px 28px;
   align-items: center;
-  gap: 10px;
+  gap: 5px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
 
 .comparison-endpoints {
-  min-width: 180px;
-  max-width: 340px;
+  grid-area: endpoints;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -557,12 +587,21 @@ body.resizing #resizer {
 }
 
 .commit-graph-macros {
+  grid-area: macros;
   min-width: 0;
-  flex: 1;
   display: flex;
-  justify-content: flex-end;
+  justify-content: start;
   gap: 5px;
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.commit-graph-maximize {
+  grid-area: maximize;
+}
+
+.commit-graph-close {
+  grid-area: close;
 }
 
 .commit-graph-macros button,
@@ -601,7 +640,7 @@ body.resizing #resizer {
 
 .commit-graph-content {
   position: relative;
-  min-width: 680px;
+  min-width: 520px;
 }
 
 .commit-graph-svg {
@@ -877,6 +916,8 @@ body.resizing #resizer {
 }
 
 .file-list {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   padding: 7px 0 18px;
 }

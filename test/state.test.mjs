@@ -50,6 +50,8 @@ test("commit graph visibility and payload are explicit state transitions", () =>
   const graph = { commits: [{ hash: "abc" }] };
   store.dispatch({ type: "commit-graph/toggled", open: true });
   store.dispatch({ type: "commit-graph/loaded", graph });
+  store.dispatch({ type: "commit-graph/maximized", maximized: true });
   assert.equal(store.getState().commitGraphOpen, true);
+  assert.equal(store.getState().commitGraphMaximized, true);
   assert.deepEqual(store.getState().commitGraph, graph);
 });
