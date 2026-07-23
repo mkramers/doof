@@ -197,6 +197,8 @@ Useful long-diff cases when comparing `feature/ui-diff` against `main`:
 - Whitespace, line-ending, and blank-line ignore options.
 - Optional full auto-refresh with a configurable 1–300 second frequency that
   attempts to preserve selection and scroll.
+- Bounded in-memory comparison and file-diff caches with prioritized background
+  prefetch for fast file and commit-range navigation.
 - Right-side diff overview gutter.
 - Resizable sidebar and ten persisted dark themes.
 - Settings dialog via `Cmd+,` / `Ctrl+,`.

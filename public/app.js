@@ -102,6 +102,10 @@ let toastTimer = null;
 let applyingUrlState = false;
 let urlRestoreGeneration = 0;
 let urlStateReady = false;
+let fileSelectionGeneration = 0;
+let diffPrefetchGeneration = 0;
+let comparisonGeneration = 0;
+const diffPrefetchConcurrency = 6;
 
 const urlHistory = createUrlHistoryController({
   windowObject: window,
@@ -169,14 +173,20 @@ async function restoreUrlState(snapshot) {
     let repo = await repositoryService.current();
     const initialPatch = settingsPatchFromUrl(snapshot, repo.settings);
     if (initialPatch.repoPath) {
+      invalidateDiffCache();
       await settingsService.patch({ repoPath: initialPatch.repoPath });
       repo = await repositoryService.current();
     }
     if (snapshot.currentBranch && snapshot.currentBranch !== repo.currentBranch) {
+      invalidateDiffCache();
       repo = await repositoryService.checkout(snapshot.currentBranch);
     }
     const settingsPatch = settingsPatchFromUrl(snapshot, repo.settings);
     delete settingsPatch.repoPath;
+    if (["includeLocalChanges", "ignoreWhitespace", "ignoreLineEndings", "ignoreBlankLines"]
+      .some((key) => key in settingsPatch)) {
+      invalidateDiffCache();
+    }
     if (Object.keys(settingsPatch).length) {
       const settings = await settingsService.patch(settingsPatch);
       repo = { ...repo, settings };
@@ -298,6 +308,7 @@ function quietRefreshOptions() {
 }
 
 async function refreshQuietly() {
+  invalidateDiffCache();
   await refreshAll(quietRefreshOptions());
   syncUrlState("replace");
 }
@@ -307,6 +318,7 @@ async function toggleLocalChanges() {
   actions.patchSettings({ includeLocalChanges });
   applySettings();
   await patchSettings({ includeLocalChanges });
+  invalidateDiffCache();
   await refreshAll();
   syncUrlState("replace");
 }
@@ -345,6 +357,7 @@ async function toggleIgnoreOption(key) {
   actions.patchSettings({ [key]: enabled });
   applySettings();
   await patchSettings({ [key]: enabled });
+  invalidateDiffCache();
   await refreshAll();
   syncUrlState("replace");
 }
@@ -372,10 +385,14 @@ function syncAutoRefresh() {
     if (autoRefreshInFlight) return;
     autoRefreshInFlight = true;
     try {
+      diffService.clearComparisonCache();
       await refreshAll({
         quiet: true,
+        refreshComparison: true,
+        refreshChangedFiles: true,
         selectOptions: {
           quiet: true,
+          refreshFile: true,
           preserveScrollTop: els.diffPanel.scrollTop,
           preserveChange: true
         }
@@ -462,7 +479,9 @@ function comparisonEndpointLabel(endpoint, diffBranch) {
 
 async function refreshAll(options = {}) {
   try {
+    const previousRoot = state.repo?.root;
     const repo = options.repo || await repositoryService.current();
+    if (previousRoot && previousRoot !== repo.root) invalidateDiffCache();
     actions.hydrate(repo);
     if (options.navigationState) {
       actions.setSelection({
@@ -565,8 +584,10 @@ async function selectComparison(from, to, history = "push", options = {}) {
   }
   actions.patchSettings({ comparisonFrom, comparisonTo });
   renderCommitGraph();
-  await patchSettings({ comparisonFrom, comparisonTo });
-  await refreshDiff();
+  await Promise.all([
+    patchSettings({ comparisonFrom, comparisonTo }),
+    refreshDiff()
+  ]);
   renderCommitGraph();
   syncUrlState(history);
 }
@@ -598,14 +619,21 @@ async function refreshWorktrees() {
 }
 
 async function refreshDiff(options = {}) {
+  const generation = ++comparisonGeneration;
   try {
     const diff = await diffService.list(
       state.settings.compareBranch,
       state.settings.comparisonFrom,
-      state.settings.comparisonTo
+      state.settings.comparisonTo,
+      { refresh: options.refreshComparison }
     );
+    if (generation !== comparisonGeneration) return;
     const nextFilesSignature = fileListSignature(diff.files);
     const filesChanged = nextFilesSignature !== state.filesSignature;
+    if (filesChanged && options.refreshChangedFiles) {
+      diffPrefetchGeneration += 1;
+      diffService.clearFileCache();
+    }
     actions.setFiles(diff.files, nextFilesSignature);
     renderGlobalDiffCount();
     if (state.settings.fileView === "tree" && (options.expandAllFiles || !Array.isArray(state.settings.expandedPaths))) {
@@ -615,12 +643,16 @@ async function refreshDiff(options = {}) {
     }
     if (filesChanged || !options.quiet) renderFiles();
     const selected = state.files.find((file) => file.path === state.selectedPath);
-    if (selected) {
-      await selectFile(selected, {
+    const selectionPromise = selected
+      ? selectFile(selected, {
         history: false,
         ...(options.selectOptions || {}),
         skipFileListRender: !filesChanged && options.quiet
-      });
+      })
+      : null;
+    startDiffPrefetch(selected?.path);
+    if (selected) {
+      await selectionPromise;
     } else {
       actions.setSelection({ paths: [] });
       clearDiff(renderRepoBadges);
@@ -630,11 +662,54 @@ async function refreshDiff(options = {}) {
       }
     }
   } catch (error) {
-    showError(error);
+    if (generation === comparisonGeneration) showError(error);
   }
 }
 
+function startDiffPrefetch(selectedPath) {
+  const generation = ++diffPrefetchGeneration;
+  const files = orderedFiles();
+  const selectedIndex = Math.max(0, files.findIndex((file) => file.path === selectedPath));
+  const fileIndexes = new Map(files.map((file, index) => [file.path, index]));
+  const queue = files
+    .filter((file) => file.path !== selectedPath)
+    .sort((first, second) => (
+      Math.abs(fileIndexes.get(first.path) - selectedIndex)
+      - Math.abs(fileIndexes.get(second.path) - selectedIndex)
+    ));
+  const comparison = {
+    target: state.settings.compareBranch,
+    from: state.settings.comparisonFrom,
+    to: state.settings.comparisonTo
+  };
+
+  async function worker() {
+    while (generation === diffPrefetchGeneration && queue.length) {
+      const file = queue.shift();
+      try {
+        await diffService.file({
+          ...comparison,
+          path: file.path,
+          oldPath: file.oldPath
+        });
+      } catch {
+        // Foreground navigation reports errors if the user selects this file.
+      }
+    }
+  }
+
+  Promise.all(Array.from({ length: Math.min(diffPrefetchConcurrency, queue.length) }, worker)).catch(() => {});
+}
+
+function invalidateDiffCache() {
+  comparisonGeneration += 1;
+  fileSelectionGeneration += 1;
+  diffPrefetchGeneration += 1;
+  diffService.clearCache();
+}
+
 async function selectFile(file, options = {}) {
+  const selectionGeneration = ++fileSelectionGeneration;
   const previousPath = state.selectedPath;
   actions.setSelection({ path: file.path, ...(options.keepSelection ? {} : { paths: [file.path] }) });
   const expandedChanged = revealFileInTree(file.path);
@@ -662,9 +737,9 @@ async function selectFile(file, options = {}) {
   els.diffStatusIcon.textContent = statusGlyph(displayStatus);
   els.diffStatusIcon.className = `diff-status-icon status-pill-${displayStatus}`;
   els.diffStatusIcon.title = statusLabel(displayStatus);
-  renderDiffCount(0, file);
+  if (!state.diffRows.length) renderDiffCount(0, file);
   renderRepoBadges();
-  if (!options.quiet) {
+  if (!options.quiet && !state.diffRows.length) {
     els.diffPanel.className = "diff-panel";
     els.diffPanel.textContent = "Loading...";
     els.diffHorizontalScrollbars.classList.add("hidden");
@@ -676,8 +751,10 @@ async function selectFile(file, options = {}) {
       to: state.settings.comparisonTo,
       path: file.path,
       oldPath: file.oldPath,
-      force: options.forceFull || state.forceLoadedPaths[file.path]
+      force: options.forceFull || state.forceLoadedPaths[file.path],
+      refresh: options.refreshFile
     });
+    if (selectionGeneration !== fileSelectionGeneration || state.selectedPath !== file.path) return;
     if (diff.binary) {
       actions.setDiffSignature("");
       renderDiffNotice({
@@ -712,6 +789,10 @@ async function selectFile(file, options = {}) {
     if ((Number.isInteger(options.changeIndex) && options.changeIndex >= 0) || Number.isFinite(options.preserveScrollTop)) {
       await new Promise((resolve) => {
         requestAnimationFrame(() => {
+          if (selectionGeneration !== fileSelectionGeneration || state.selectedPath !== file.path) {
+            resolve();
+            return;
+          }
           if (Number.isInteger(options.changeIndex) && options.changeIndex >= 0) {
             setCurrentChange(options.changeIndex, {
               scroll: !Number.isFinite(options.preserveScrollTop),
@@ -727,6 +808,7 @@ async function selectFile(file, options = {}) {
       });
     } else {
       requestAnimationFrame(() => {
+        if (selectionGeneration !== fileSelectionGeneration || state.selectedPath !== file.path) return;
         if (!setCurrentChange(0)) {
           els.diffPanel.scrollTop = 0;
           updateOverviewViewport();
@@ -734,7 +816,7 @@ async function selectFile(file, options = {}) {
       });
     }
   } catch (error) {
-    showError(error);
+    if (selectionGeneration === fileSelectionGeneration && state.selectedPath === file.path) showError(error);
   }
 }
 
@@ -836,6 +918,7 @@ async function getSelectedFilesFromBranch() {
   if (!paths.length) return;
   closeFileContextMenu();
   await diffService.restoreFiles(paths, state.settings.comparisonFrom);
+  invalidateDiffCache();
   await refreshAll();
 }
 
@@ -850,6 +933,7 @@ async function clearChangeBlock(changeIndex) {
     source: state.settings.comparisonFrom,
     rows: state.diffRows.slice(block.firstRowIndex, block.lastRowIndex + 1)
   });
+  invalidateDiffCache();
   await refreshDiff({ selectOptions: { preserveScrollTop: scrollTop, quiet: true } });
 }
 
@@ -930,12 +1014,14 @@ function renderRepoMenu() {
 async function switchRepo(repoPath) {
   els.repoMenu.classList.add("hidden");
   actions.setSelection({ path: null, paths: [] });
+  invalidateDiffCache();
   await patchSettings({ repoPath, selectedPath: null, expandedPaths: null });
   await refreshAll();
   syncUrlState("push");
 }
 
 async function diffAgainst(branch) {
+  invalidateDiffCache();
   await patchSettings({ compareBranch: branch });
   closePalette();
   await refreshAll({ expandAllFiles: true });
@@ -945,6 +1031,7 @@ async function diffAgainst(branch) {
 async function checkoutBranch(branch) {
   closePalette();
   try {
+    invalidateDiffCache();
     const repo = await repositoryService.checkout(branch);
     await refreshAll({ repo, expandAllFiles: true });
     syncUrlState("push");
@@ -1180,6 +1267,7 @@ els.themeSetting.addEventListener("change", async () => {
     actions.patchSettings({ [key]: input.checked });
     applySettings();
     await patchSettings({ [key]: input.checked });
+    invalidateDiffCache();
     await refreshAll();
     syncUrlState("replace");
   });
