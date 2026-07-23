@@ -45,7 +45,9 @@
           </div>
         </header>
         <nav id="fileList" class="file-list"></nav>
-        <div id="commitGraphResizer" class="commit-graph-resizer hidden" title="Resize commit graph"></div>
+        <div id="commitGraphResizer" class="commit-graph-resizer hidden" title="Resize commit graph">
+          <div id="commitGraphCornerResizer" class="commit-graph-corner-resizer" title="Resize commit graph and sidebar" aria-label="Resize commit graph and sidebar"></div>
+        </div>
         <section id="commitGraphPanel" class="commit-graph-panel minimized" aria-label="Commit graph">
           <header class="commit-graph-header">
             <strong class="commit-graph-title">Commits</strong>
@@ -61,7 +63,6 @@
               <button id="diffChangesRangeButton" type="button" title="Common ancestor to DIFF HEAD">Diff changes</button>
               <button id="workingChangesRangeButton" type="button" title="CURRENT HEAD to the working tree">Working changes</button>
             </div>
-            <button id="maximizeCommitGraphButton" class="toolbar-icon-button commit-graph-maximize" type="button" title="Open floating commit graph (Cmd+Shift+G)" aria-label="Open floating commit graph" aria-pressed="false">⛶</button>
             <button id="minimizeCommitGraphButton" class="toolbar-icon-button commit-graph-minimize" type="button" title="Restore commit graph" aria-label="Restore commit graph">⌃</button>
           </header>
           <div id="commitGraphList" class="commit-graph-list"></div>

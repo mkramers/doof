@@ -18,7 +18,6 @@ export function createInitialState(overrides = {}) {
     diffScrollTop: 0,
     commitGraph: null,
     commitGraphOpen: false,
-    commitGraphMaximized: false,
     selectedCommitHashes: [],
     commitSelectionAnchor: null,
     commitGraphSearchOpen: false,
@@ -110,8 +109,6 @@ export function reduceState(current, action) {
       return { ...current, commitGraph: action.graph };
     case "commit-graph/toggled":
       return { ...current, commitGraphOpen: action.open };
-    case "commit-graph/maximized":
-      return { ...current, commitGraphMaximized: action.maximized };
     case "commit-graph/selection-set":
       return {
         ...current,
@@ -170,7 +167,6 @@ export const actions = {
   patchPalette: (patch) => store.dispatch({ type: "palette/patched", patch }),
   setCommitGraph: (graph) => store.dispatch({ type: "commit-graph/loaded", graph }),
   setCommitGraphOpen: (open) => store.dispatch({ type: "commit-graph/toggled", open }),
-  setCommitGraphMaximized: (maximized) => store.dispatch({ type: "commit-graph/maximized", maximized }),
   setCommitSelection: (hashes, anchor) => store.dispatch({ type: "commit-graph/selection-set", hashes, anchor }),
   setCommitGraphSearch: (open, query = "") => store.dispatch({ type: "commit-graph/search-set", open, query })
 };

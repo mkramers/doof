@@ -537,13 +537,13 @@ body.resizing #resizer {
 }
 
 .commit-graph-panel.minimized .commit-graph-macros,
-.commit-graph-panel.minimized .commit-graph-maximize,
 .commit-graph-panel.minimized .commit-graph-search,
 .commit-graph-panel.minimized .commit-graph-list {
   display: none;
 }
 
 .commit-graph-resizer {
+  position: relative;
   flex: 0 0 6px;
   cursor: row-resize;
   background: #111318;
@@ -551,32 +551,41 @@ body.resizing #resizer {
 }
 
 .commit-graph-resizer:hover,
-body.resizing-commit-graph .commit-graph-resizer {
+body.resizing-commit-graph .commit-graph-resizer,
+body.resizing-commit-graph-corner .commit-graph-resizer,
+body.resizing-commit-graph-corner #resizer {
   background: var(--accent);
 }
 
-.commit-graph-resizer.hidden,
-.commit-graph-maximized .commit-graph-resizer {
+.commit-graph-resizer.hidden {
   display: none;
 }
 
-.commit-graph-maximized .commit-graph-panel {
-  position: fixed;
-  inset: clamp(24px, 6vh, 64px) clamp(28px, 6vw, 96px);
-  z-index: 150;
-  width: auto;
-  height: auto;
-  flex: none;
-  min-height: 0;
-  max-height: none;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  box-shadow: 0 0 0 100vmax rgba(7, 9, 12, 0.72), 0 24px 70px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
+.commit-graph-corner-resizer {
+  position: absolute;
+  z-index: 4;
+  top: -5px;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nesw-resize;
+  touch-action: none;
 }
 
-.commit-graph-maximized .commit-graph-content {
-  min-width: 680px;
+.commit-graph-corner-resizer::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--muted);
+  border-right: 2px solid var(--muted);
+}
+
+.commit-graph-corner-resizer:hover::after,
+body.resizing-commit-graph-corner .commit-graph-corner-resizer::after {
+  border-color: var(--accent);
 }
 
 .commit-graph-header {
@@ -584,10 +593,10 @@ body.resizing-commit-graph .commit-graph-resizer {
   padding: 6px 10px;
   display: grid;
   grid-template-areas:
-    "title maximize minimize"
-    "search search search"
-    "macros macros macros";
-  grid-template-columns: minmax(0, 1fr) 28px 28px;
+    "title minimize"
+    "search search"
+    "macros macros";
+  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: center;
   gap: 5px;
   border-bottom: 1px solid var(--line);
@@ -655,10 +664,6 @@ body.resizing-commit-graph .commit-graph-resizer {
   gap: 5px;
   overflow-x: auto;
   scrollbar-width: none;
-}
-
-.commit-graph-maximize {
-  grid-area: maximize;
 }
 
 .commit-graph-minimize {

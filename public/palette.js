@@ -163,13 +163,6 @@ function commandDefinitions() {
     { id: "chooseCurrentBranch", label: "Choose current branch", meta: "CURRENT", keywords: "checkout branch", run: callbacks.commands.chooseCurrentBranch },
     { id: "chooseDiffBranch", label: "Choose diff branch", meta: "DIFF", keywords: "compare branch", run: callbacks.commands.chooseDiffBranch },
     { id: "toggleCommitGraph", label: state.commitGraphOpen ? "Minimize commit graph" : "Show commit graph", meta: "History", keywords: "commits revisions range topology", run: callbacks.commands.toggleCommitGraph },
-    {
-      id: "toggleCommitGraphMaximized",
-      label: state.commitGraphMaximized ? "Restore commit graph split" : "Open floating commit graph",
-      meta: "Cmd+Shift+G",
-      keywords: "history commits enlarge fullscreen sidebar",
-      run: callbacks.commands.toggleCommitGraphMaximized
-    },
     { id: "toggleLocalChanges", label: settings.includeLocalChanges === false ? "Include local changes" : "Exclude local changes", meta: "Local", keywords: "working tree toggle", run: callbacks.commands.toggleLocalChanges },
     { id: "toggleAutoRefresh", label: settings.autoRefresh ? "Disable auto-refresh" : "Enable auto-refresh", meta: `${settings.autoRefreshSeconds || 4}s`, keywords: "automatic reload interval frequency", run: callbacks.commands.toggleAutoRefresh },
     { id: "toggleSwapSides", label: settings.swapDiffSides ? "Unswap diff direction" : "Swap diff direction", meta: "Toolbar", keywords: "invert left right", run: callbacks.commands.toggleSwapSides },

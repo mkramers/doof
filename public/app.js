@@ -64,7 +64,6 @@ configurePalette({
     chooseCurrentBranch: () => openPalette("current"),
     chooseDiffBranch: () => openPalette("diff"),
     toggleCommitGraph: openCommitGraph,
-    toggleCommitGraphMaximized,
     toggleLocalChanges,
     toggleAutoRefresh,
     toggleSwapSides,
@@ -541,28 +540,9 @@ function setCommitGraphVisibility(open) {
   els.minimizeCommitGraphButton.title = open ? "Minimize commit graph" : "Restore commit graph";
   els.minimizeCommitGraphButton.setAttribute("aria-label", open ? "Minimize commit graph" : "Restore commit graph");
   if (!open) {
-    setCommitGraphMaximized(false);
     closeCommitGraphSearch();
     actions.setCommitGraph(null);
   }
-}
-
-async function toggleCommitGraphMaximized() {
-  if (!state.commitGraphOpen) {
-    setCommitGraphVisibility(true);
-    renderCommitGraph();
-    await refreshCommitGraph();
-    syncUrlState("replace");
-  }
-  setCommitGraphMaximized(!state.commitGraphMaximized);
-}
-
-function setCommitGraphMaximized(maximized) {
-  actions.setCommitGraphMaximized(maximized);
-  els.sidebar.classList.toggle("commit-graph-maximized", maximized);
-  els.maximizeCommitGraphButton.setAttribute("aria-pressed", String(maximized));
-  els.maximizeCommitGraphButton.setAttribute("aria-label", maximized ? "Restore commit graph split" : "Open floating commit graph");
-  els.maximizeCommitGraphButton.title = `${maximized ? "Restore commit graph split" : "Open floating commit graph"} (Cmd+Shift+G)`;
 }
 
 async function selectCommits(selection) {
@@ -981,11 +961,6 @@ document.addEventListener("keydown", async (event) => {
     closeCommitGraphSearch();
     return;
   }
-  if (event.key === "Escape" && state.commitGraphMaximized) {
-    event.preventDefault();
-    setCommitGraphMaximized(false);
-    return;
-  }
   if ((event.metaKey || event.ctrlKey) && event.key === ",") {
     event.preventDefault();
     openSettingsDialog();
@@ -1003,11 +978,6 @@ document.addEventListener("keydown", async (event) => {
     } catch (error) {
       showError(error);
     }
-    return;
-  }
-  if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "g") {
-    event.preventDefault();
-    await toggleCommitGraphMaximized();
     return;
   }
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -1119,7 +1089,6 @@ els.ignoreOptionsButton.addEventListener("click", (event) => {
   els.ignoreOptionsMenu.classList.toggle("hidden", !wasHidden);
   if (wasHidden) positionIgnoreOptionsMenu();
 });
-els.maximizeCommitGraphButton.addEventListener("click", toggleCommitGraphMaximized);
 els.minimizeCommitGraphButton.addEventListener("click", openCommitGraph);
 els.commitGraphSearchInput.addEventListener("input", () => {
   actions.setCommitGraphSearch(true, els.commitGraphSearchInput.value);
@@ -1279,6 +1248,46 @@ els.commitGraphResizer.addEventListener("pointerup", async (event) => {
   document.body.classList.remove("resizing-commit-graph");
   els.commitGraphResizer.releasePointerCapture(event.pointerId);
   await patchSettings({ commitGraphHeight: state.settings.commitGraphHeight });
+});
+
+let commitGraphCornerResizeStartX = 0;
+let commitGraphCornerResizeStartY = 0;
+let commitGraphCornerResizeStartWidth = 0;
+let commitGraphCornerResizeStartHeight = 0;
+els.commitGraphCornerResizer.addEventListener("pointerdown", (event) => {
+  event.stopPropagation();
+  commitGraphCornerResizeStartX = event.clientX;
+  commitGraphCornerResizeStartY = event.clientY;
+  commitGraphCornerResizeStartWidth = state.settings.sidebarWidth;
+  commitGraphCornerResizeStartHeight = els.commitGraphPanel.getBoundingClientRect().height;
+  document.body.classList.add("resizing-commit-graph-corner");
+  els.commitGraphCornerResizer.setPointerCapture(event.pointerId);
+});
+
+els.commitGraphCornerResizer.addEventListener("pointermove", (event) => {
+  if (!document.body.classList.contains("resizing-commit-graph-corner")) return;
+  const sidebarHeaderHeight = els.sidebar.querySelector(".sidebar-header").getBoundingClientRect().height;
+  const maximumHeight = Math.max(150, els.sidebar.clientHeight - sidebarHeaderHeight - 102);
+  const sidebarWidth = Math.max(260, Math.min(680, commitGraphCornerResizeStartWidth + event.clientX - commitGraphCornerResizeStartX));
+  const commitGraphHeight = Math.max(
+    150,
+    Math.min(maximumHeight, commitGraphCornerResizeStartHeight + commitGraphCornerResizeStartY - event.clientY)
+  );
+  actions.patchSettings({
+    sidebarWidth: Math.round(sidebarWidth),
+    commitGraphHeight: Math.round(commitGraphHeight)
+  });
+  applySettings();
+});
+
+els.commitGraphCornerResizer.addEventListener("pointerup", async (event) => {
+  if (!document.body.classList.contains("resizing-commit-graph-corner")) return;
+  document.body.classList.remove("resizing-commit-graph-corner");
+  els.commitGraphCornerResizer.releasePointerCapture(event.pointerId);
+  await patchSettings({
+    sidebarWidth: state.settings.sidebarWidth,
+    commitGraphHeight: state.settings.commitGraphHeight
+  });
 });
 
 mountToolbarIcons();

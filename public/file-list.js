@@ -2,6 +2,7 @@ import { els } from "./dom.js";
 import { createIcon } from "./icons.js";
 import { basename, dirname, displaySidesAreReversed, fileKind, fileKindLabel, statusLabel, visualStatus } from "./path-utils.js";
 import { actions, state } from "./state.js";
+import { compareTreeChildren } from "./tree-order.js";
 
 let callbacks = {
   patchSettings: async () => {},
@@ -147,10 +148,6 @@ function walkTreeFiles(node, ordered) {
     if (child.type === "folder") walkTreeFiles(child.folder, ordered);
     else ordered.push(child.file);
   });
-}
-
-function compareTreeChildren(a, b) {
-  return a.name.localeCompare(b.name) || a.type.localeCompare(b.type);
 }
 
 function compareFilesByPath(a, b) {
