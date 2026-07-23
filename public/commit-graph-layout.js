@@ -1,6 +1,12 @@
 export const commitGraphRowHeight = 34;
 export const commitGraphLaneWidth = 14;
 
+export function commitParentComparisons(commits) {
+  return commits
+    .filter((commit) => commit.parents[0])
+    .map((commit) => ({ from: commit.parents[0], to: commit.hash }));
+}
+
 export function commitsBetweenHeadAndBase(commits, head, base) {
   const commitsByHash = new Map(commits.map((commit) => [commit.hash, commit]));
   const hashes = new Set();

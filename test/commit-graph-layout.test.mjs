@@ -1,10 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  commitParentComparisons,
   commitsBetweenHeadAndBase,
   layoutCommitGraph,
   updateCommitSelection
 } from "../public/commit-graph-layout.js";
+
+test("commit comparisons pair each selectable commit with its first parent", () => {
+  assert.deepEqual(commitParentComparisons([
+    { hash: "merge", parents: ["first", "second"] },
+    { hash: "first", parents: ["root"] },
+    { hash: "root", parents: [] }
+  ]), [
+    { from: "first", to: "merge" },
+    { from: "root", to: "first" }
+  ]);
+});
 
 test("commit graph layout keeps diverged histories in separate lanes", () => {
   const graph = layoutCommitGraph([

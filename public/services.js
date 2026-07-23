@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { createRequestCache } from "./request-cache.js";
 
-const comparisonCache = createRequestCache(12);
+const comparisonCache = createRequestCache(300);
 const fileDiffCache = createRequestCache(500);
 
 export const settingsService = {

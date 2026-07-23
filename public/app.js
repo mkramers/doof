@@ -1,5 +1,6 @@
 import { els } from "./dom.js";
 import { configureCommitGraph, renderCommitGraph } from "./commit-graph.js";
+import { commitParentComparisons } from "./commit-graph-layout.js";
 import {
   clearDiff,
   configureDiffViewer,
@@ -107,7 +108,9 @@ let fileSelectionGeneration = 0;
 let diffPrefetchGeneration = 0;
 let comparisonGeneration = 0;
 let commitSelectionRevision = 0;
+let commitComparisonPrefetchGeneration = 0;
 const diffPrefetchConcurrency = 4;
+const commitComparisonPrefetchConcurrency = 2;
 const commitSelectionRunner = createLatestTaskRunner(applyCommitSelection, 100);
 
 const urlHistory = createUrlHistoryController({
@@ -531,6 +534,7 @@ async function refreshCommitGraph(options = {}) {
     const graph = await diffService.graph(state.settings.compareBranch);
     actions.setCommitGraph(graph);
     renderCommitGraph();
+    startCommitComparisonPrefetch(graph);
   } catch (error) {
     actions.setCommitGraph(null);
     renderCommitGraph();
@@ -726,8 +730,30 @@ function startDiffPrefetch(selectedPath) {
   Promise.all(Array.from({ length: Math.min(diffPrefetchConcurrency, queue.length) }, worker)).catch(() => {});
 }
 
+function startCommitComparisonPrefetch(graph) {
+  const generation = ++commitComparisonPrefetchGeneration;
+  const queue = commitParentComparisons(graph.commits);
+  const target = state.settings.compareBranch;
+
+  async function worker() {
+    while (generation === commitComparisonPrefetchGeneration && queue.length) {
+      const comparison = queue.shift();
+      try {
+        await diffService.list(target, comparison.from, comparison.to);
+      } catch {
+        // Foreground selection reports errors if the user opens this comparison.
+      }
+    }
+  }
+
+  Promise.all(
+    Array.from({ length: Math.min(commitComparisonPrefetchConcurrency, queue.length) }, worker)
+  ).catch(() => {});
+}
+
 function invalidateDiffCache() {
   cancelStaleDiffWork();
+  commitComparisonPrefetchGeneration += 1;
   diffService.clearCache();
 }
 
