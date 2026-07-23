@@ -3,9 +3,9 @@ import { configureCommitGraph, renderCommitGraph } from "./commit-graph.js";
 import {
   clearDiff,
   configureDiffViewer,
-  positionDiffOverview,
   renderDiff,
   renderDiffNotice,
+  resizeDiffViewer,
   scrollDiffPanelToOverviewPoint,
   setCurrentChange,
   showError,
@@ -1105,7 +1105,6 @@ els.diffPanel.addEventListener("scroll", () => {
   actions.patchNavigation({ diffScrollTop: els.diffPanel.scrollTop });
   scheduleUrlStateReplace();
 });
-window.addEventListener("resize", positionDiffOverview);
 els.diffOverview.addEventListener("pointerdown", (event) => {
   if (event.target.classList.contains("overview-marker")) return;
   event.preventDefault();
@@ -1216,6 +1215,7 @@ els.resizer.addEventListener("pointermove", (event) => {
   const width = Math.max(260, Math.min(680, startWidth + event.clientX - startX));
   actions.patchSettings({ sidebarWidth: width });
   applySettings();
+  resizeDiffViewer();
 });
 
 els.resizer.addEventListener("pointerup", async (event) => {
@@ -1278,6 +1278,7 @@ els.commitGraphCornerResizer.addEventListener("pointermove", (event) => {
     commitGraphHeight: Math.round(commitGraphHeight)
   });
   applySettings();
+  resizeDiffViewer();
 });
 
 els.commitGraphCornerResizer.addEventListener("pointerup", async (event) => {

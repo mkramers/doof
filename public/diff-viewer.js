@@ -46,6 +46,15 @@ export function positionDiffOverview() {
   updateOverviewViewport();
 }
 
+export function resizeDiffViewer() {
+  updateHorizontalScrollbars();
+  positionHunkClearButtons();
+  positionDiffOverview();
+  const marker = els.diffPanel.querySelector(".selected-change-block");
+  const cells = [...els.diffPanel.querySelectorAll(`[data-change-index="${state.currentChangeIndex}"]`)];
+  positionSelectedChangeBlock(marker, cells);
+}
+
 export function updateOverviewViewport() {
   if (els.diffOverview.classList.contains("hidden")) return;
   const maxScroll = Math.max(0, els.diffPanel.scrollHeight - els.diffPanel.clientHeight);
@@ -667,4 +676,4 @@ els.rightDiffScrollbar.addEventListener("scroll", () => {
   els.diffPanel.querySelector(".diff-grid")?.style.setProperty("--right-pane-scroll", `${els.rightDiffScrollbar.scrollLeft}px`);
 });
 
-window.addEventListener("resize", updateHorizontalScrollbars);
+window.addEventListener("resize", resizeDiffViewer);
