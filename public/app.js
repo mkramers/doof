@@ -111,7 +111,7 @@ let commitSelectionRevision = 0;
 let commitComparisonPrefetchGeneration = 0;
 const diffPrefetchConcurrency = 4;
 const commitComparisonPrefetchConcurrency = 2;
-const commitSelectionRunner = createLatestTaskRunner(applyCommitSelection, 100);
+const commitSelectionRunner = createLatestTaskRunner(applyCommitSelection);
 
 const urlHistory = createUrlHistoryController({
   windowObject: window,
