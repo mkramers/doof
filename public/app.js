@@ -23,6 +23,7 @@ import {
   selectAdjacentVisibleFile
 } from "./file-list.js";
 import { mountIcon } from "./icons.js";
+import { createLatestTaskRunner } from "./latest-task-runner.js";
 import { appendChangeCounts, basename, displaySidesAreReversed, statusGlyph, statusLabel, visualStatus } from "./path-utils.js";
 import {
   closePalette,
@@ -105,7 +106,9 @@ let urlStateReady = false;
 let fileSelectionGeneration = 0;
 let diffPrefetchGeneration = 0;
 let comparisonGeneration = 0;
-const diffPrefetchConcurrency = 6;
+let commitSelectionRevision = 0;
+const diffPrefetchConcurrency = 4;
+const commitSelectionRunner = createLatestTaskRunner(applyCommitSelection, 100);
 
 const urlHistory = createUrlHistoryController({
   windowObject: window,
@@ -564,17 +567,35 @@ function setCommitGraphVisibility(open) {
   }
 }
 
-async function selectCommits(selection) {
+function selectCommits(selection) {
   actions.setCommitSelection(selection.hashes, selection.anchor);
   renderCommitGraph();
-  if (!selection.hashes.length) {
-    await selectComparison("diff-head", "current", "push", { preserveCommitSelection: true });
-    return;
+  cancelStaleDiffWork();
+  commitSelectionRevision += 1;
+  commitSelectionRunner.schedule({ selection, revision: commitSelectionRevision });
+}
+
+async function applyCommitSelection({ selection, revision }) {
+  try {
+    const comparison = selection.hashes.length
+      ? [selection.from, selection.to]
+      : ["diff-head", "current"];
+    await selectComparison(comparison[0], comparison[1], "push", {
+      preserveCommitSelection: true,
+      fromCommitSelection: true,
+      commitSelectionRevision: revision
+    });
+  } catch (error) {
+    if (revision === commitSelectionRevision) showError(error);
   }
-  await selectComparison(selection.from, selection.to, "push", { preserveCommitSelection: true });
 }
 
 async function selectComparison(from, to, history = "push", options = {}) {
+  if (!options.fromCommitSelection) {
+    commitSelectionRevision += 1;
+    commitSelectionRunner.cancel();
+    cancelStaleDiffWork();
+  }
   const comparisonFrom = from || state.settings.comparisonFrom || "diff-head";
   const comparisonTo = to || state.settings.comparisonTo || "current";
   if (!options.preserveCommitSelection) actions.setCommitSelection([], null);
@@ -588,6 +609,10 @@ async function selectComparison(from, to, history = "push", options = {}) {
     patchSettings({ comparisonFrom, comparisonTo }),
     refreshDiff()
   ]);
+  if (
+    options.commitSelectionRevision !== undefined
+    && options.commitSelectionRevision !== commitSelectionRevision
+  ) return;
   renderCommitGraph();
   syncUrlState(history);
 }
@@ -702,10 +727,14 @@ function startDiffPrefetch(selectedPath) {
 }
 
 function invalidateDiffCache() {
+  cancelStaleDiffWork();
+  diffService.clearCache();
+}
+
+function cancelStaleDiffWork() {
   comparisonGeneration += 1;
   fileSelectionGeneration += 1;
   diffPrefetchGeneration += 1;
-  diffService.clearCache();
 }
 
 async function selectFile(file, options = {}) {
