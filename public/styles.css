@@ -859,6 +859,32 @@ body.resizing-commit-graph .commit-graph-resizer {
   opacity: 0.55;
 }
 
+.refresh-icon {
+  display: block;
+}
+
+#refreshButton.cache-warming .refresh-icon {
+  animation: cache-warming-spin 0.8s linear infinite;
+}
+
+#refreshButton.cache-warming {
+  color: #9fd36a;
+  border-color: rgba(159, 211, 106, 0.5);
+  box-shadow: 0 0 10px rgba(159, 211, 106, 0.16);
+}
+
+@keyframes cache-warming-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #refreshButton.cache-warming .refresh-icon {
+    animation: none;
+  }
+}
+
 .ui-icon {
   width: 17px;
   height: 17px;

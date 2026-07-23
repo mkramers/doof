@@ -734,6 +734,7 @@ function startCommitComparisonPrefetch(graph) {
   const generation = ++commitComparisonPrefetchGeneration;
   const queue = commitParentComparisons(graph.commits);
   const target = state.settings.compareBranch;
+  setCommitCacheWarming(queue.length > 0);
 
   async function worker() {
     while (generation === commitComparisonPrefetchGeneration && queue.length) {
@@ -748,12 +749,23 @@ function startCommitComparisonPrefetch(graph) {
 
   Promise.all(
     Array.from({ length: Math.min(commitComparisonPrefetchConcurrency, queue.length) }, worker)
-  ).catch(() => {});
+  ).catch(() => {}).finally(() => {
+    if (generation === commitComparisonPrefetchGeneration) setCommitCacheWarming(false);
+  });
+}
+
+function setCommitCacheWarming(warming) {
+  els.refreshButton.classList.toggle("cache-warming", warming);
+  els.refreshButton.setAttribute("aria-busy", String(warming));
+  const label = warming ? "Prewarming commit cache…" : "Refresh diff";
+  els.refreshButton.title = label;
+  els.refreshButton.setAttribute("aria-label", label);
 }
 
 function invalidateDiffCache() {
   cancelStaleDiffWork();
   commitComparisonPrefetchGeneration += 1;
+  setCommitCacheWarming(false);
   diffService.clearCache();
 }
 
