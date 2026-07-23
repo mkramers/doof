@@ -162,7 +162,7 @@ function commandDefinitions() {
     { id: "openRepoMenu", label: "Choose repository", meta: "Repo", keywords: "switch repo worktree", run: callbacks.commands.openRepoMenu },
     { id: "chooseCurrentBranch", label: "Choose current branch", meta: "CURRENT", keywords: "checkout branch", run: callbacks.commands.chooseCurrentBranch },
     { id: "chooseDiffBranch", label: "Choose diff branch", meta: "DIFF", keywords: "compare branch", run: callbacks.commands.chooseDiffBranch },
-    { id: "toggleCommitGraph", label: state.commitGraphOpen ? "Hide commit graph" : "Show commit graph", meta: "History", keywords: "commits revisions range topology", run: callbacks.commands.toggleCommitGraph },
+    { id: "toggleCommitGraph", label: state.commitGraphOpen ? "Minimize commit graph" : "Show commit graph", meta: "History", keywords: "commits revisions range topology", run: callbacks.commands.toggleCommitGraph },
     {
       id: "toggleCommitGraphMaximized",
       label: state.commitGraphMaximized ? "Restore commit graph split" : "Maximize commit graph",

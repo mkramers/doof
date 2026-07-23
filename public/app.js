@@ -518,7 +518,7 @@ async function refreshCommitGraph(options = {}) {
 
 async function openCommitGraph() {
   if (state.commitGraphOpen) {
-    closeCommitGraph();
+    minimizeCommitGraph();
     return;
   }
   setCommitGraphVisibility(true);
@@ -527,16 +527,18 @@ async function openCommitGraph() {
   syncUrlState("replace");
 }
 
-function closeCommitGraph() {
+function minimizeCommitGraph() {
   setCommitGraphVisibility(false);
   syncUrlState("replace");
 }
 
 function setCommitGraphVisibility(open) {
   actions.setCommitGraphOpen(open);
-  els.commitGraphPanel.classList.toggle("hidden", !open);
+  els.commitGraphPanel.classList.toggle("minimized", !open);
   els.commitGraphResizer.classList.toggle("hidden", !open);
-  els.commitGraphButton.classList.toggle("active", open);
+  els.minimizeCommitGraphButton.textContent = open ? "—" : "⌃";
+  els.minimizeCommitGraphButton.title = open ? "Minimize commit graph" : "Restore commit graph";
+  els.minimizeCommitGraphButton.setAttribute("aria-label", open ? "Minimize commit graph" : "Restore commit graph");
   if (!open) {
     setCommitGraphMaximized(false);
     actions.setCommitGraph(null);
@@ -1070,9 +1072,8 @@ els.ignoreOptionsButton.addEventListener("click", (event) => {
   els.ignoreOptionsMenu.classList.toggle("hidden", !wasHidden);
   if (wasHidden) positionIgnoreOptionsMenu();
 });
-els.commitGraphButton.addEventListener("click", openCommitGraph);
 els.maximizeCommitGraphButton.addEventListener("click", toggleCommitGraphMaximized);
-els.closeCommitGraphButton.addEventListener("click", closeCommitGraph);
+els.minimizeCommitGraphButton.addEventListener("click", openCommitGraph);
 els.defaultRangeButton.addEventListener("click", () => selectComparison("diff-head", "current"));
 els.branchHeadsRangeButton.addEventListener("click", () => selectComparison("diff-head", "current-head"));
 els.currentChangesRangeButton.addEventListener("click", () => selectComparison("merge-base", "current-head"));

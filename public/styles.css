@@ -523,7 +523,23 @@ body.resizing #resizer {
   background: #15181e;
 }
 
-.commit-graph-panel.hidden {
+.commit-graph-panel.minimized {
+  flex-basis: 38px;
+  min-height: 38px;
+  max-height: 38px;
+}
+
+.commit-graph-panel.minimized .commit-graph-header {
+  min-height: 38px;
+  grid-template-areas: "title minimize";
+  grid-template-columns: minmax(0, 1fr) 28px;
+  border-bottom: 0;
+}
+
+.commit-graph-panel.minimized .comparison-endpoints,
+.commit-graph-panel.minimized .commit-graph-macros,
+.commit-graph-panel.minimized .commit-graph-maximize,
+.commit-graph-panel.minimized .commit-graph-list {
   display: none;
 }
 
@@ -559,13 +575,23 @@ body.resizing-commit-graph .commit-graph-resizer {
   padding: 6px 10px;
   display: grid;
   grid-template-areas:
-    "endpoints maximize close"
+    "endpoints maximize minimize"
     "macros macros macros";
   grid-template-columns: minmax(0, 1fr) 28px 28px;
   align-items: center;
   gap: 5px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
+}
+
+.commit-graph-title {
+  display: none;
+  grid-area: title;
+  font-size: 12px;
+}
+
+.commit-graph-panel.minimized .commit-graph-title {
+  display: block;
 }
 
 .comparison-endpoints {
@@ -600,8 +626,8 @@ body.resizing-commit-graph .commit-graph-resizer {
   grid-area: maximize;
 }
 
-.commit-graph-close {
-  grid-area: close;
+.commit-graph-minimize {
+  grid-area: minimize;
 }
 
 .commit-graph-macros button,

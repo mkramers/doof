@@ -46,8 +46,9 @@
         </header>
         <nav id="fileList" class="file-list"></nav>
         <div id="commitGraphResizer" class="commit-graph-resizer hidden" title="Resize commit graph"></div>
-        <section id="commitGraphPanel" class="commit-graph-panel hidden" aria-label="Commit graph">
+        <section id="commitGraphPanel" class="commit-graph-panel minimized" aria-label="Commit graph">
           <header class="commit-graph-header">
+            <strong class="commit-graph-title">Commits</strong>
             <div class="comparison-endpoints">
               <strong id="comparisonFromLabel">DIFF HEAD</strong>
               <span>→</span>
@@ -61,7 +62,7 @@
               <button id="workingChangesRangeButton" type="button" title="CURRENT HEAD to the working tree">Working changes</button>
             </div>
             <button id="maximizeCommitGraphButton" class="toolbar-icon-button commit-graph-maximize" type="button" title="Maximize commit graph (Cmd+Shift+G)" aria-label="Maximize commit graph" aria-pressed="false">⛶</button>
-            <button id="closeCommitGraphButton" class="toolbar-icon-button commit-graph-close" type="button" title="Close commit graph" aria-label="Close commit graph">×</button>
+            <button id="minimizeCommitGraphButton" class="toolbar-icon-button commit-graph-minimize" type="button" title="Restore commit graph" aria-label="Restore commit graph">⌃</button>
           </header>
           <div id="commitGraphList" class="commit-graph-list"></div>
         </section>
@@ -78,7 +79,6 @@
             <button id="copyPathButton" class="toolbar-icon-button" type="button" title="Copy selected file path" aria-label="Copy selected file path">⧉</button>
             <button id="autoHideButton" class="toolbar-icon-button diff-toggle" type="button" title="Toggle unchanged context auto-hide" aria-label="Toggle unchanged context auto-hide"></button>
             <button id="ignoreOptionsButton" class="diff-pill diff-toggle" type="button" title="Ignore whitespace, line ending, and blank-line changes">Ignore</button>
-            <button id="commitGraphButton" class="diff-pill diff-toggle" type="button" title="Show commit graph">Commits</button>
           </div>
           <div class="diff-heading">
             <div id="diffTitle" class="diff-title">Select a file</div>
