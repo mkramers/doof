@@ -4,6 +4,13 @@ import { createRequestCache } from "./request-cache.js";
 const comparisonCache = createRequestCache(300);
 const fileDiffCache = createRequestCache(500);
 
+function comparisonPath(target, from, to) {
+  const query = new URLSearchParams({ target });
+  if (from) query.set("from", from);
+  if (to) query.set("to", to);
+  return `/api/diff?${query}`;
+}
+
 export const settingsService = {
   patch: (patch) => api("/api/settings", {
     method: "PATCH",
@@ -27,14 +34,27 @@ export const repositoryService = {
 
 export const diffService = {
   list(target, from, to, options = {}) {
-    const query = new URLSearchParams({ target });
-    if (from) query.set("from", from);
-    if (to) query.set("to", to);
-    const path = `/api/diff?${query}`;
+    const path = comparisonPath(target, from, to);
     if (options.refresh) comparisonCache.delete(path);
     return comparisonCache.get(path, () => api(path));
   },
   graph: (target) => api(`/api/commit-graph?target=${encodeURIComponent(target)}`),
+  warmComparisons(target, comparisons) {
+    const batch = api("/api/commit-diffs", {
+      method: "POST",
+      body: JSON.stringify({ target, comparisons })
+    }).then((payload) => new Map(
+      payload.comparisons.map((comparison) => [
+        comparisonPath(target, comparison.from, comparison.to),
+        comparison.diff
+      ])
+    ));
+    comparisons.forEach(({ from, to }) => {
+      const path = comparisonPath(target, from, to);
+      comparisonCache.get(path, async () => (await batch).get(path));
+    });
+    return batch;
+  },
   file({ target, from, to, path, oldPath, force = false, refresh = false }) {
     const query = new URLSearchParams({ target, path });
     if (from) query.set("from", from);

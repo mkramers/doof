@@ -168,6 +168,31 @@ function git(args, cwd) {
   });
 }
 
+function gitWithInput(args, cwd, input) {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn("git", args, { cwd, stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolvePromise(stdout.trimEnd());
+      } else {
+        const error = new Error(stderr.trim() || `git ${args.join(" ")} failed`);
+        error.status = 400;
+        reject(error);
+      }
+    });
+    child.stdin.end(input);
+  });
+}
+
 async function gitOrNull(args, cwd) {
   try {
     return await git(args, cwd);
@@ -221,6 +246,28 @@ function parseNumstat(output) {
     });
   }
   return stats;
+}
+
+function parseDiffTreeBlocks(output) {
+  const blocks = new Map();
+  let hash = null;
+  let lines = [];
+
+  function storeBlock() {
+    if (hash && !blocks.has(hash)) blocks.set(hash, lines.join("\n"));
+  }
+
+  for (const line of output.split("\n")) {
+    if (/^[0-9a-f]{40}$/i.test(line)) {
+      storeBlock();
+      hash = line;
+      lines = [];
+    } else if (hash) {
+      lines.push(line);
+    }
+  }
+  storeBlock();
+  return blocks;
 }
 
 function parsePorcelainStatus(output) {
@@ -618,6 +665,40 @@ async function routeApi(req, res, pathname) {
       workingChanges: Boolean(statusOutput),
       commits: visibleCommits
     });
+  }
+  if (pathname === "/api/commit-diffs" && req.method === "POST") {
+    const { target = settings.compareBranch, comparisons } = await readBody(req);
+    if (!Array.isArray(comparisons) || comparisons.length > 250) {
+      return json(res, 422, { error: "comparisons must be an array of at most 250 commit pairs" });
+    }
+    if (comparisons.some(({ from, to }) => (
+      !/^[0-9a-f]{40}$/i.test(from) || !/^[0-9a-f]{40}$/i.test(to)
+    ))) {
+      return json(res, 422, { error: "comparison commits must be full hashes" });
+    }
+    const ignoreArgs = diffIgnoreArgs(settings);
+    const input = comparisons.map(({ to }) => to).join("\n") + "\n";
+    const [nameStatusOutput, numstatOutput] = await Promise.all([
+      gitWithInput(["diff-tree", "--stdin", "-r", "-m", "-M", "--name-status", ...ignoreArgs], settings.repoPath, input),
+      gitWithInput(["diff-tree", "--stdin", "-r", "-m", "-M", "--numstat", ...ignoreArgs], settings.repoPath, input)
+    ]);
+    const nameStatusByHash = parseDiffTreeBlocks(nameStatusOutput);
+    const numstatByHash = parseDiffTreeBlocks(numstatOutput);
+    const results = comparisons.map(({ from, to }) => ({
+      from,
+      to,
+      diff: {
+        target,
+        includeLocalChanges: false,
+        files: mergeDiffFiles({
+          branchNameStatus: nameStatusByHash.get(to) || "",
+          branchNumstat: numstatByHash.get(to) || "",
+          localFiles: [],
+          includeLocalChanges: false
+        })
+      }
+    }));
+    return json(res, 200, { comparisons: results });
   }
   if (pathname === "/api/get-from-branch" && req.method === "POST") {
     const { paths, source: sourceValue } = await readBody(req);

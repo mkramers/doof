@@ -110,7 +110,6 @@ let comparisonGeneration = 0;
 let commitSelectionRevision = 0;
 let commitComparisonPrefetchGeneration = 0;
 const diffPrefetchConcurrency = 4;
-const commitComparisonPrefetchConcurrency = 2;
 const commitSelectionRunner = createLatestTaskRunner(applyCommitSelection);
 
 const urlHistory = createUrlHistoryController({
@@ -732,24 +731,10 @@ function startDiffPrefetch(selectedPath) {
 
 function startCommitComparisonPrefetch(graph) {
   const generation = ++commitComparisonPrefetchGeneration;
-  const queue = commitParentComparisons(graph.commits);
+  const comparisons = commitParentComparisons(graph.commits);
   const target = state.settings.compareBranch;
-  setCommitCacheWarming(queue.length > 0);
-
-  async function worker() {
-    while (generation === commitComparisonPrefetchGeneration && queue.length) {
-      const comparison = queue.shift();
-      try {
-        await diffService.list(target, comparison.from, comparison.to);
-      } catch {
-        // Foreground selection reports errors if the user opens this comparison.
-      }
-    }
-  }
-
-  Promise.all(
-    Array.from({ length: Math.min(commitComparisonPrefetchConcurrency, queue.length) }, worker)
-  ).catch(() => {}).finally(() => {
+  setCommitCacheWarming(comparisons.length > 0);
+  diffService.warmComparisons(target, comparisons).catch(() => {}).finally(() => {
     if (generation === commitComparisonPrefetchGeneration) setCommitCacheWarming(false);
   });
 }
