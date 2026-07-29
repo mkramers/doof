@@ -1,4 +1,5 @@
 import { els } from "./dom.js";
+import { startsChangeBlock } from "./diff-change-blocks.js";
 import { appendChangeCounts, displaySidesAreReversed } from "./path-utils.js";
 import { actions, state } from "./state.js";
 
@@ -131,7 +132,7 @@ export function renderDiff(rows, file) {
     const changed = ["add", "delete", "modify"].includes(row.type);
     let changeIndex = -1;
     if (changed) {
-      if (!activeBlock || activeBlock.lastRowIndex !== rowIndex - 1 || activeBlock.type !== row.type) {
+      if (startsChangeBlock(activeBlock, rowIndex)) {
         activeBlock = {
           type: row.type,
           firstRowIndex: rowIndex,
