@@ -1,4 +1,5 @@
 import { els } from "./dom.js";
+import { normalizeBranchSnapshot } from "./branch-selection.js";
 import { configureCommitGraph, renderCommitGraph } from "./commit-graph.js";
 import { commitParentComparisons } from "./commit-graph-layout.js";
 import {
@@ -182,10 +183,15 @@ async function restoreUrlState(snapshot) {
       await settingsService.patch({ repoPath: initialPatch.repoPath });
       repo = await repositoryService.current();
     }
-    if (snapshot.currentBranch && snapshot.currentBranch !== repo.currentBranch) {
+    if (
+      snapshot.currentBranch
+      && snapshot.currentBranch !== repo.currentBranch
+      && repo.branches.includes(snapshot.currentBranch)
+    ) {
       invalidateDiffCache();
       repo = await repositoryService.checkout(snapshot.currentBranch);
     }
+    snapshot = normalizeBranchSnapshot(snapshot, repo);
     const settingsPatch = settingsPatchFromUrl(snapshot, repo.settings);
     delete settingsPatch.repoPath;
     if (["includeLocalChanges", "ignoreWhitespace", "ignoreLineEndings", "ignoreBlankLines"]
@@ -199,6 +205,7 @@ async function restoreUrlState(snapshot) {
     if (generation !== urlRestoreGeneration) return;
     setCommitGraphVisibility(Boolean(snapshot.commitGraphOpen));
     await refreshAll({ navigationState: snapshot, repo });
+    urlHistory.replace(selectUrlState(state));
   } catch (error) {
     showError(error);
   } finally {

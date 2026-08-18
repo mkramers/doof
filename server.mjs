@@ -4,6 +4,7 @@ import { createReadStream } from "node:fs";
 import { extname, join, normalize, relative } from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { selectCompareBranch } from "./public/branch-selection.js";
 import { normalizeRefreshSeconds } from "./public/refresh-interval.js";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
@@ -72,11 +73,7 @@ function repoChoices(settings) {
 }
 
 function compareBranchForRepo(info, previousCompareBranch) {
-  if (info.branches.includes(previousCompareBranch) && previousCompareBranch !== info.currentBranch) {
-    return previousCompareBranch;
-  }
-  const preferred = ["main", "master"].find((branch) => info.branches.includes(branch) && branch !== info.currentBranch);
-  return preferred || info.branches.find((branch) => branch !== info.currentBranch) || info.currentBranch;
+  return selectCompareBranch(info.branches, info.currentBranch, previousCompareBranch);
 }
 
 function diffIgnoreArgs(settings) {
@@ -587,7 +584,12 @@ async function routeApi(req, res, pathname) {
   }
   if (pathname === "/api/repo" && req.method === "GET") {
     const info = await repoInfo(settings.repoPath);
-    return json(res, 200, { ...info, settings });
+    const compareBranch = compareBranchForRepo(info, settings.compareBranch);
+    const normalizedSettings = compareBranch === settings.compareBranch
+      ? settings
+      : { ...settings, compareBranch, comparisonFrom: "diff-head", comparisonTo: "current" };
+    if (normalizedSettings !== settings) await saveSettings(normalizedSettings);
+    return json(res, 200, { ...info, settings: normalizedSettings });
   }
   if (pathname === "/api/branch-sync" && req.method === "GET") {
     const url = new URL(req.url, `http://${req.headers.host}`);
